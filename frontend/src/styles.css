@@ -148,3 +148,13 @@ header .logo { height: 34px; width: auto; filter: drop-shadow(0 2px 4px rgba(0,0
 .clockface.out { background: rgba(251,113,133,.16); border-color: var(--err); }
 @keyframes lowpulse { 50% { background: rgba(251,113,133,.14); } }
 .tcrow { flex-wrap: wrap; } .tcrow select { flex: 1; min-width: 140px; } .tcnum { width: 64px; text-align: center; }
+
+.modal { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; background: rgba(5,8,14,.62); backdrop-filter: blur(4px); }
+.modalbox { width: min(960px, 100%); max-height: 94vh; overflow: auto; display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 18px; background: var(--bg2); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.modalbox h3 { margin: 0; font-size: 16px; text-transform: none; letter-spacing: 0; color: var(--text); }
+.modalbox p { margin: 0; }
+.pick { position: relative; width: 100%; border-radius: 12px; overflow: hidden; background: #000; border: 1px solid var(--line); cursor: crosshair; touch-action: none; user-select: none; }
+.pick img { width: 100%; display: block; }
+.pick svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pickempty { display: grid; place-items: center; min-height: 240px; padding: 20px; color: var(--muted); text-align: center; }
+.seg button.on { background: var(--card2); box-shadow: 0 2px 8px rgba(0,0,0,.25); }

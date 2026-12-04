@@ -34,12 +34,47 @@ def vision_idx(sq: int) -> int:
 # --------------------------------------------------------------------------- #
 # Detección del tablero (borde rojo)
 # --------------------------------------------------------------------------- #
-def _red_mask(img: np.ndarray) -> np.ndarray:
+def sample_border_color(img: np.ndarray, x: int, y: int, r: int = 5) -> list[int]:
+    """Color [H, S, V] (OpenCV) del borde, a partir del punto donde se hizo clic.
+
+    El parche suele incluir píxeles de transición con otras cosas, así que la saturación y el brillo se toman
+    de los más intensos (percentil 75), que son los del borde.
+    """
+    h, w = img.shape[:2]
+    # el clic puede caer en un píxel de transición: se busca el punto más intenso (saturación × brillo) cerca
+    R = 12
+    x0, y0, x1, y1 = max(0, x - R), max(0, y - R), min(w, x + R + 1), min(h, y + R + 1)
+    win = cv2.GaussianBlur(cv2.cvtColor(img[y0:y1, x0:x1], cv2.COLOR_BGR2HSV).astype(np.float32), (5, 5), 0)
+    iy, ix = np.unravel_index(np.argmax(win[..., 1] * win[..., 2]), win.shape[:2])
+    x, y = x0 + int(ix), y0 + int(iy)
+    patch = img[max(0, y - r):min(h, y + r + 1), max(0, x - r):min(w, x + r + 1)]
+    hsv = cv2.cvtColor(patch, cv2.COLOR_BGR2HSV).reshape(-1, 3).astype(np.float32)
+    strong = hsv[hsv[:, 1] >= np.percentile(hsv[:, 1], 50)]  # el tono se promedia entre los más saturados
+    ang = strong[:, 0] * (2 * np.pi / 180)  # el tono es circular (el rojo está en ambos extremos)
+    hue = (np.arctan2(np.sin(ang).mean(), np.cos(ang).mean()) % (2 * np.pi)) * 180 / (2 * np.pi)
+    return [int(round(hue)) % 180, int(np.percentile(hsv[:, 1], 75)), int(np.percentile(hsv[:, 2], 75))]
+
+
+def border_mask(img: np.ndarray, color: list[int] | None = None) -> np.ndarray:
+    """Máscara de los píxeles del borde: rojo por defecto o el color [H, S, V] aprendido con un clic."""
     hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
-    m = cv2.inRange(hsv, (0, 90, 90), (14, 255, 255)) | cv2.inRange(
-        hsv, (168, 90, 90), (180, 255, 255)
-    )
+    if color is None:
+        m = cv2.inRange(hsv, (0, 90, 90), (14, 255, 255)) | cv2.inRange(hsv, (168, 90, 90), (180, 255, 255))
+    else:
+        h0, s0, v0 = (int(c) for c in color)
+        smin, vmin = int(np.clip(0.8 * s0, 60, 90)), int(np.clip(0.5 * v0, 60, 90))  # tope = umbrales del rojo
+        lo, hi = h0 - 12, h0 + 12  # tono ± 12 (circular)
+        if lo < 0:
+            m = cv2.inRange(hsv, (0, smin, vmin), (hi, 255, 255)) | cv2.inRange(hsv, (180 + lo, smin, vmin), (180, 255, 255))
+        elif hi > 179:
+            m = cv2.inRange(hsv, (lo, smin, vmin), (180, 255, 255)) | cv2.inRange(hsv, (0, smin, vmin), (hi - 180, 255, 255))
+        else:
+            m = cv2.inRange(hsv, (lo, smin, vmin), (hi, 255, 255))
     return cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+
+
+def _red_mask(img: np.ndarray) -> np.ndarray:
+    return border_mask(img)
 
 
 def _order_quad(q: np.ndarray) -> np.ndarray:
@@ -57,15 +92,15 @@ def _intersect(l1, l2) -> np.ndarray | None:
     return np.array([l1[2] + t[0] * l1[0], l1[3] + t[0] * l1[1]], np.float32)
 
 
-def find_board_quad(img: np.ndarray) -> np.ndarray | None:
+def find_board_quad(img: np.ndarray, color: list[int] | None = None) -> np.ndarray | None:
     """Devuelve las 4 esquinas (tl, tr, br, bl) del borde del tablero o None.
 
-    Se apoya en el borde rojo. Pasos: (1) píxeles rojos del grupo más grande (descarta restos
+    Se apoya en el borde (rojo, o el color indicado en `color`). Pasos: (1) píxeles rojos del grupo más grande (descarta restos
     lejanos como la mano), (2) rectángulo mínimo como estimación inicial, (3) una recta robusta
     por cada lado con los píxeles más cercanos a ese lado, (4) esquinas = intersecciones.
     Es estable aunque piezas tapen parte del borde (p. ej. el lado izquierdo).
     """
-    m = _red_mask(img)
+    m = border_mask(img, color)
     # descarta manchas pequeñas (madera, reflejos): el borde del tablero son tramos largos y finos
     n0, lab0, st0, _ = cv2.connectedComponentsWithStats(m)
     big_ids = [i for i in range(1, n0) if st0[i, cv2.CC_STAT_AREA] >= 70]

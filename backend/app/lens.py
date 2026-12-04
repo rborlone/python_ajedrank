@@ -15,7 +15,7 @@ import numpy as np
 
 from . import vision as v
 
-K_RANGE = (-0.6, 0.3)
+K_RANGE = (-1.4, 0.3)
 MIN_GAIN = 0.15  # mejora relativa mínima del error de rectitud para dar la curvatura por real
 
 
@@ -46,14 +46,13 @@ class Undistorter:
         return cv2.remap(frame, m1, m2, cv2.INTER_LINEAR)
 
 
-def _border_points(frame: np.ndarray) -> list[np.ndarray] | None:
+def _border_points(frame: np.ndarray, color: list[int] | None = None) -> list[np.ndarray] | None:
     """Píxeles rojos del borde, agrupados por lado del tablero (4 arreglos Nx2)."""
-    quad = v.find_board_quad(frame)
+    quad = v.find_board_quad(frame, color)
     if quad is None:
         return None
     quad = np.asarray(quad, np.float32)
-    hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
-    m = (((hsv[..., 0] < 8) | (hsv[..., 0] > 172)) & (hsv[..., 1] > 120) & (hsv[..., 2] > 80)).astype(np.uint8)
+    m = v.border_mask(frame, color)
     ys, xs = np.nonzero(m)
     pts = np.stack([xs, ys], 1).astype(np.float32)
     sides = []
@@ -89,9 +88,9 @@ def straightness(sides: list[np.ndarray], k1: float, size: tuple[int, int]) -> f
     return float(np.mean(errs))
 
 
-def estimate(frames: list[np.ndarray]) -> dict:
+def estimate(frames: list[np.ndarray], color: list[int] | None = None) -> dict:
     """Mide la curvatura con varios fotogramas crudos. Devuelve k1, errores y si hay curvatura apreciable."""
-    data = [(sd, f.shape[1], f.shape[0]) for f in frames for sd in [_border_points(f)] if sd is not None]
+    data = [(sd, f.shape[1], f.shape[0]) for f in frames for sd in [_border_points(f, color)] if sd is not None]
     if len(data) < 3:
         raise ValueError("No detecto bien el borde rojo del tablero. Debe verse completo y con buena luz.")
 

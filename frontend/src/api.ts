@@ -119,6 +119,7 @@ export interface Status {
   warnings: string[];
   engine: { available: boolean; live_eval: boolean };
   lens: { k1: number };
+  board: { mode: "auto" | "color" | "manual"; color?: number[]; corners?: number[][] };
   clock: ClockState | null;
 }
 

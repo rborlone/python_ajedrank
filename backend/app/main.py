@@ -84,6 +84,15 @@ class CameraBody(BaseModel):
     index: int
 
 
+class BoardColorBody(BaseModel):
+    x: float  # clic sobre el borde, normalizado (0..1) sobre la imagen de la cámara
+    y: float
+
+
+class BoardBody(BaseModel):
+    corners: list[list[float]]  # 4 esquinas [x, y] normalizadas (0..1) sobre la imagen de la cámara
+
+
 @app.get("/api/status")
 def get_status():
     return {"status": session.status(), "game": session.game()}
@@ -99,6 +108,24 @@ def post_camera(body: CameraBody):
     if body.index not in {c["index"] for c in list_cameras()}:
         raise HTTPException(status_code=400, detail="Cámara inexistente.")
     _call(session.set_camera, body.index)
+    return {"ok": True}
+
+
+@app.post("/api/camera/board")
+def set_board(body: BoardBody):
+    _call(session.set_board_corners, body.corners)
+    return {"ok": True}
+
+
+@app.post("/api/camera/board/color")
+def set_board_color(body: BoardColorBody):
+    color = _call(session.set_board_color, body.x, body.y)
+    return {"ok": True, "color": color}
+
+
+@app.post("/api/camera/board/auto")
+def board_auto():
+    _call(session.use_auto_board)
     return {"ok": True}
 
 
@@ -248,8 +275,8 @@ def delete_game(game_id: str):
 # --------------------------------------------------------------------------- #
 @app.get("/video")
 async def video(view: str = "raw"):
-    if view not in ("raw", "board"):
-        raise HTTPException(status_code=400, detail="view debe ser raw o board")
+    if view not in ("raw", "board", "clean"):
+        raise HTTPException(status_code=400, detail="view debe ser raw, board o clean")
 
     async def gen():
         while True:
@@ -265,7 +292,7 @@ async def video(view: str = "raw"):
 
 @app.get("/api/frame.jpg")
 def frame(view: str = "raw"):
-    data = session.preview_jpeg(view if view in ("raw", "board") else "raw")
+    data = session.preview_jpeg(view if view in ("raw", "board", "clean") else "raw")
     if data is None:
         raise HTTPException(status_code=503, detail="Sin imagen de la cámara.")
     return Response(data, media_type="image/jpeg", headers={"Cache-Control": "no-store"})

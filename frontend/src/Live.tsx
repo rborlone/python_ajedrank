@@ -1,5 +1,6 @@
 import { useState } from "react";
 import Board from "./Board";
+import BoardSetup from "./BoardSetup";
 import { AccuracySummary, CameraPanel, ClockFace, EvalBar, LogList, MoveList, OpeningChip, useClockMs } from "./parts";
 import { api, resultText, START_FEN, useAsync, type Game, type Status } from "./api";
 
@@ -23,6 +24,8 @@ function esToSan(s: string): string {
 export default function Live({ status, game, connected }: { status: Status | null; game: Game | null; connected: boolean }) {
   const { busy, error, run, setError } = useAsync();
   const [lensMsg, setLensMsg] = useState<string | null>(null);
+  const [setupOpen, setSetupOpen] = useState(false);
+  const [boardMsg, setBoardMsg] = useState<string | null>(null);
   const [white, setWhite] = useState("");
   const [black, setBlack] = useState("");
   const [result, setResult] = useState("*");
@@ -147,6 +150,13 @@ export default function Live({ status, game, connected }: { status: Status | nul
               </button>
               <div className="row between">
                 <span className="muted small">
+                  Tablero: {status.board.mode === "auto" ? "automático (borde rojo)" : status.board.mode === "color" ? "por el color del borde" : "esquinas marcadas a mano"}
+                </span>
+                <button className="ghost" disabled={busy || !camOk} onClick={() => { setBoardMsg(null); setSetupOpen(true); }}>Configurar tablero</button>
+              </div>
+              {boardMsg && <p className="muted small">{boardMsg}</p>}
+              <div className="row between">
+                <span className="muted small">
                   Lente: {status.lens.k1 ? `corregida (k=${status.lens.k1.toFixed(2)})` : "sin corrección"}
                 </span>
                 <span className="row">
@@ -234,6 +244,7 @@ export default function Live({ status, game, connected }: { status: Status | nul
             </>
           )}
           {error && <p className="err">{error}</p>}
+          {setupOpen && <BoardSetup onClose={() => setSetupOpen(false)} onDone={(m) => { setSetupOpen(false); setBoardMsg(m); }} />}
           {error?.startsWith("Tablero desordenado") && (
             <button className="ghost" disabled={busy}
                     onClick={() => run(() => api("/api/game/start", "POST", { white, black, force: true })).then(() => setError(null))}>
