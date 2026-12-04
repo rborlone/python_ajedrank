@@ -70,6 +70,10 @@ class PromotionBody(BaseModel):
     piece: str
 
 
+class LiveEvalBody(BaseModel):
+    enabled: bool
+
+
 class CameraBody(BaseModel):
     index: int
 
@@ -90,6 +94,12 @@ def post_camera(body: CameraBody):
         raise HTTPException(status_code=400, detail="Cámara inexistente.")
     _call(session.set_camera, body.index)
     return {"ok": True}
+
+
+@app.post("/api/engine/live")
+def live_eval(body: LiveEvalBody):
+    _call(session.set_live_eval, body.enabled)
+    return {"live_eval": session.live_eval}
 
 
 @app.post("/api/game/start")
@@ -155,7 +165,7 @@ def list_games():
         games.insert(0, {
             "id": cur["id"], "started_at": cur["started_at"], "ended_at": None, "result": "*",
             "termination": "en curso", "white": cur["white"], "black": cur["black"],
-            "moves": len(cur["moves"]), "opening": cur.get("opening"), "alerts": sum(1 for e in cur["log"] if e.get("type") == "alert"),
+            "moves": len(cur["moves"]), "opening": cur.get("opening"), "accuracy": None, "alerts": sum(1 for e in cur["log"] if e.get("type") == "alert"),
             "live": True,
         })
     return {"games": games}
@@ -164,6 +174,20 @@ def list_games():
 @app.get("/api/games/{game_id}")
 def get_game(game_id: str):
     return _load(game_id)
+
+
+@app.post("/api/games/{game_id}/analyze")
+def analyze_game(game_id: str):
+    if not valid_id(game_id):
+        raise HTTPException(status_code=404, detail="Partida no encontrada.")
+    return _call(session.analyze, game_id)
+
+
+@app.get("/api/games/{game_id}/analysis")
+def analysis_status(game_id: str):
+    if not valid_id(game_id):
+        raise HTTPException(status_code=404, detail="Partida no encontrada.")
+    return session.analysis_status(game_id)
 
 
 @app.get("/api/games/{game_id}/pgn")

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Board from "./Board";
-import { LogList, MoveList, OpeningChip } from "./parts";
-import { api, fmtTime, resultText, START_FEN, type Game, type GameSummary, type LogEntry } from "./api";
+import { AccuracySummary, EvalBar, EvalChart, LogList, MoveList, OpeningChip } from "./parts";
+import { api, CLASS_TEXT, fmtTime, resultText, START_FEN, type Game, type GameSummary, type LogEntry } from "./api";
 
 function fmtDate(iso: string | null): string {
   if (!iso) return "—";
@@ -39,7 +39,7 @@ function GameList({ onOpen }: { onOpen: (id: string) => void }) {
       )}
       <table className="games">
         <thead>
-          <tr><th>Fecha</th><th>Jugadores</th><th>Apertura</th><th>Jugadas</th><th>Resultado</th><th>Alertas</th><th /></tr>
+          <tr><th>Fecha</th><th>Jugadores</th><th>Apertura</th><th>Precisión</th><th>Jugadas</th><th>Resultado</th><th>Alertas</th><th /></tr>
         </thead>
         <tbody>
           {shown.map((g) => (
@@ -47,6 +47,7 @@ function GameList({ onOpen }: { onOpen: (id: string) => void }) {
               <td>{fmtDate(g.started_at)}</td>
               <td>{g.white} vs {g.black}</td>
               <td>{g.opening ? <><span className="eco">{g.opening.eco}</span> {g.opening.name}</> : <span className="muted">—</span>}</td>
+              <td>{g.accuracy ? <span className="muted">⚪ {g.accuracy.white?.toFixed(0) ?? "—"} · ⚫ {g.accuracy.black?.toFixed(0) ?? "—"}</span> : <span className="muted">—</span>}</td>
               <td>{g.moves}</td>
               <td>{g.live ? <span className="tag">En curso</span> : resultText(g.result)}</td>
               <td>{g.alerts ? <span className="tag danger">{g.alerts}</span> : "0"}</td>
@@ -78,13 +79,40 @@ function Replay({ id, onBack }: { id: string; onBack: () => void }) {
   const [auto, setAuto] = useState(false);
   const [snap, setSnap] = useState<string | null>(null); // nombre de captura mostrada
   const [flipped, setFlipped] = useState(false);
+  const [showBest, setShowBest] = useState(false);
+  const [an, setAn] = useState<{ state: string; done?: number; total?: number; error?: string } | null>(null);
   const total = game?.moves.length ?? 0;
 
   useEffect(() => {
     api<Game>(`/api/games/${id}`).then((g) => { setGame(g); setPly(g.moves.length); }).catch((e) => setErr(e.message));
   }, [id]);
 
-  const go = useCallback((p: number) => { setPly(Math.max(0, Math.min(total, p))); setSnap(null); }, [total]);
+  // progreso del análisis: se consulta mientras esté corriendo y, al terminar, se recarga la partida
+  useEffect(() => {
+    let timer: number | undefined;
+    let stop = false;
+    const tick = async () => {
+      try {
+        const st = await api<{ state: string; done?: number; total?: number; error?: string }>(`/api/games/${id}/analysis`);
+        if (stop) return;
+        setAn(st);
+        if (st.state === "running") timer = window.setTimeout(tick, 800);
+        else if (st.state === "done") api<Game>(`/api/games/${id}`).then((g) => !stop && setGame(g));
+      } catch { /* sin estado */ }
+    };
+    tick();
+    return () => { stop = true; window.clearTimeout(timer); };
+  }, [id]);
+
+  const startAnalysis = () => {
+    setAn({ state: "running", done: 0, total: 1 });
+    api(`/api/games/${id}/analyze`, "POST")
+      .then(() => api<{ state: string }>(`/api/games/${id}/analysis`).then((st) => setAn(st)))
+      .then(() => { const poll = async () => { const st = await api<{ state: string; done?: number; total?: number }>(`/api/games/${id}/analysis`); setAn(st); if (st.state === "running") window.setTimeout(poll, 800); else if (st.state === "done") api<Game>(`/api/games/${id}`).then(setGame); }; poll(); })
+      .catch((e) => setAn({ state: "error", error: e.message }));
+  };
+
+  const go = useCallback((p: number) => { setPly(Math.max(0, Math.min(total, p))); setSnap(null); setShowBest(false); }, [total]);
   const goRef = useRef(go);
   goRef.current = go;
 
@@ -110,7 +138,13 @@ function Replay({ id, onBack }: { id: string; onBack: () => void }) {
   if (!game) return <p className="muted">Cargando…</p>;
 
   const cur = ply > 0 ? game.moves[ply - 1] : null;
-  const fen = cur?.fen ?? START_FEN;
+  const analysis = game.analysis;
+  const curAn = analysis && ply > 0 ? analysis.moves[ply - 1] : undefined;
+  const poor = curAn && ["inaccuracy", "mistake", "blunder"].includes(curAn.class) && curAn.best_uci;
+  const evalHere = analysis ? analysis.evals[ply] : cur?.eval;
+  // para ver «qué debió jugar» se muestra la posición anterior con la flecha de la mejor jugada
+  const prevFen = ply > 1 ? game.moves[ply - 2].fen : START_FEN;
+  const fen = showBest && poor ? prevFen : cur?.fen ?? START_FEN;
   const alertsHere = game.log.filter((e) => e.type === "alert" && e.ply === ply);
   const shownSnap = snap ?? `snap_${ply}.jpg`;
   const select = (e: LogEntry) => {
@@ -136,7 +170,11 @@ function Replay({ id, onBack }: { id: string; onBack: () => void }) {
             <span>{resultText(game.result)}{game.termination ? ` · ${game.termination}` : ""}</span>
           </div>
           {opening && <OpeningChip opening={opening} />}
-          <Board fen={fen} lastMove={cur?.uci} alertSquares={alertsHere.flatMap((a) => a.squares ?? [])} flipped={flipped} />
+          <div className="boardwrap">
+            {evalHere && <EvalBar ev={evalHere} />}
+            <Board fen={fen} lastMove={showBest && poor ? null : cur?.uci} alertSquares={alertsHere.flatMap((a) => a.squares ?? [])}
+                   flipped={flipped} arrow={showBest && poor ? curAn!.best_uci : null} />
+          </div>
           <div className="controls">
             <button onClick={() => go(0)} disabled={ply === 0} title="Inicio">⏮</button>
             <button onClick={() => go(ply - 1)} disabled={ply === 0} title="Anterior (←)">◀</button>
@@ -148,6 +186,41 @@ function Replay({ id, onBack }: { id: string; onBack: () => void }) {
           <p className="muted small center">
             {cur ? `Jugada ${ply} de ${total}: ${cur.san_es} · ${fmtTime(cur.t - prevT)} de reflexión` : "Posición inicial"}
           </p>
+        </div>
+        <div className="card">
+          <div className="row between">
+            <h3>Análisis de Stockfish</h3>
+            {analysis && <span className="muted small">{analysis.engine} · prof. {analysis.depth}</span>}
+          </div>
+          {analysis ? (
+            <>
+              <AccuracySummary analysis={analysis} white={game.white} black={game.black} />
+              <EvalChart analysis={analysis} ply={ply} onSelect={go} />
+              <p className="muted small">Gráfico de ventaja (arriba: negras · abajo: blancas). Pulsa para saltar a esa jugada. Rojo: error grave · naranja: error.</p>
+              {curAn && (
+                <div className={`verdict ${curAn.class}`}>
+                  <b>{cur?.san_es}</b> · {CLASS_TEXT[curAn.class]}
+                  {poor && (
+                    <>
+                      <span> — mejor era <b>{curAn.best_san_es}</b></span>
+                      <button className="ghost" onClick={() => setShowBest((v) => !v)}>{showBest ? "Volver a la partida" : "Verlo en el tablero"}</button>
+                    </>
+                  )}
+                </div>
+              )}
+            </>
+          ) : an?.state === "running" ? (
+            <>
+              <div className="accbar"><div style={{ width: `${Math.round(((an.done ?? 0) / (an.total || 1)) * 100)}%` }} /></div>
+              <p className="muted small"><span className="spinner" /> Analizando la partida… {an.done}/{an.total}</p>
+            </>
+          ) : (
+            <>
+              <p className="muted small">Esta partida aún no está analizada.</p>
+              <button className="primary" onClick={startAnalysis} disabled={!total}>Analizar con Stockfish</button>
+              {an?.state === "error" && <p className="err">{an.error}</p>}
+            </>
+          )}
         </div>
         {alertsHere.map((a, i) => (
           <div key={i} className={`banner ${a.severity}`}><strong>Alerta en esta posición</strong><span>{a.message}</span></div>
@@ -165,7 +238,7 @@ function Replay({ id, onBack }: { id: string; onBack: () => void }) {
       <section className="right">
         <div className="card">
           <h3>Jugadas</h3>
-          <MoveList moves={game.moves} selected={ply || undefined} onSelect={go} />
+          <MoveList moves={game.moves} selected={ply || undefined} onSelect={go} analysis={analysis} />
         </div>
         <div className="card logcard">
           <h3>Registro</h3>

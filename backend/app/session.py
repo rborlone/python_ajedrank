@@ -2,15 +2,18 @@
 from __future__ import annotations
 
 import asyncio
+import copy
 import json
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
 import chess
 import cv2
 import numpy as np
 
+from . import analysis
 from . import occupancy as occ
 from . import openings
 from . import vision as v
@@ -51,6 +54,10 @@ class Session:
         self._last_drift = 0.0
         self._preview_cache: dict[str, tuple[int, bytes]] = {}
         self._start_warnings: list[str] = []
+        self.engine_ok = analysis.engine_path() is not None
+        self.live_eval = False
+        self.analyses: dict[str, dict] = {}  # id de partida -> progreso del análisis
+        self._eval_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="eval")
 
     # ------------------------------------------------------------------ #
     # Ciclo de vida
@@ -69,7 +76,7 @@ class Session:
             self.camera.stop()
         with self._lock:
             if self.mode == "playing" and self.rec:
-                self._finish("*", "interrumpida")
+                self._finish("*", "interrumpida", analyze=False)
 
     def _open_camera(self) -> None:
         if self.camera:
@@ -133,6 +140,7 @@ class Session:
                 "game_id": self.rec["id"] if self.rec else None,
                 "moves": len(self.rec["moves"]) if self.rec else 0,
                 "warnings": self._start_warnings,
+                "engine": {"available": self.engine_ok, "live_eval": self.live_eval},
             }
 
     def game(self) -> dict | None:
@@ -244,7 +252,7 @@ class Session:
             self._finish(result, reason)
             return self.game()  # type: ignore[return-value]
 
-    def _finish(self, result: str, termination: str) -> None:
+    def _finish(self, result: str, termination: str, analyze: bool = True) -> None:
         assert self.rec is not None
         self.rec["result"] = result
         self.rec["termination"] = termination
@@ -253,6 +261,85 @@ class Session:
         self._log({"type": "info", "message": f"Partida terminada: {result} ({termination})."})
         self.storage.save(self.rec)
         self._push({"type": "game_ended", "game": self.game()})
+        if analyze and self.engine_ok and self.rec["moves"]:
+            self.analyze(self.rec["id"])
+
+    # ------------------------------------------------------------------ #
+    # Stockfish: análisis de partidas y evaluación en vivo
+    # ------------------------------------------------------------------ #
+    def set_live_eval(self, enabled: bool) -> None:
+        with self._lock:
+            if enabled and not self.engine_ok:
+                raise SessionError("Stockfish no está instalado.")
+            self.live_eval = enabled
+            if enabled and self.mode == "playing" and self.rec and self.rec["moves"]:
+                last = self.rec["moves"][-1]
+                self._eval_pool.submit(self._run_eval, self.rec["id"], last["ply"], last["fen"])
+
+    def _run_eval(self, game_id: str, ply: int, fen: str) -> None:
+        try:
+            res = analysis.evaluate_fen(fen)
+        except Exception as exc:  # noqa: BLE001
+            print(f"[eval] error: {exc!r}", flush=True)
+            return
+        if res is None:
+            return
+        ev = {k: res[k] for k in ("cp", "mate", "winner") if k in res}
+        with self._lock:
+            if not self.rec or self.rec["id"] != game_id or ply > len(self.rec["moves"]):
+                return
+            self.rec["moves"][ply - 1]["eval"] = ev
+            self.storage.save(self.rec)
+        self._push({"type": "eval", "ply": ply, "eval": ev, "best_san_es": res.get("best_san_es")})
+
+    def analyze(self, game_id: str) -> dict:
+        """Analiza una partida terminada con Stockfish, en segundo plano."""
+        if not self.engine_ok:
+            raise SessionError("Stockfish no está instalado.")
+        with self._lock:
+            if self.mode == "playing" and self.rec and self.rec["id"] == game_id:
+                raise SessionError("Termina la partida antes de analizarla.")
+            if self.analyses.get(game_id, {}).get("state") == "running":
+                return self.analyses[game_id]
+            current = bool(self.rec and self.rec["id"] == game_id)
+            rec = self.rec if current else self.storage.load(game_id)
+            if rec is None:
+                raise SessionError("Partida no encontrada.")
+            if not rec["moves"]:
+                raise SessionError("La partida no tiene jugadas que analizar.")
+            moves = copy.deepcopy(rec["moves"])
+            state = {"state": "running", "done": 0, "total": len(moves) + 1}
+            self.analyses[game_id] = state
+
+        def progress(done: int, total: int) -> None:
+            state["done"], state["total"] = done, total
+
+        def work() -> None:
+            try:
+                result = analysis.analyze_game(moves, progress)
+                with self._lock:
+                    target = self.rec if (self.rec and self.rec["id"] == game_id) else self.storage.load(game_id)
+                    if target is None or len(target["moves"]) != len(moves):
+                        state["state"] = "error"
+                        state["error"] = "La partida cambió durante el análisis."
+                        return
+                    target["analysis"] = result
+                    self.storage.save(target)
+                    state["state"] = "done"
+                    self._push({"type": "analysis_done", "game_id": game_id, "game": json.loads(json.dumps(target))})
+            except Exception as exc:  # noqa: BLE001
+                state["state"], state["error"] = "error", str(exc)
+                print(f"[analysis] error: {exc!r}", flush=True)
+
+        threading.Thread(target=work, name="analysis", daemon=True).start()
+        return state
+
+    def analysis_status(self, game_id: str) -> dict:
+        st = self.analyses.get(game_id)
+        if st:
+            return dict(st)
+        rec = self.game() if self.rec and self.rec["id"] == game_id else self.storage.load(game_id)
+        return {"state": "done" if rec and rec.get("analysis") else "none"}
 
     def new_game_screen(self) -> None:
         """Vuelve a 'idle' tras terminar para poder iniciar otra partida."""
@@ -296,6 +383,7 @@ class Session:
                 raise SessionError("No hay jugadas para deshacer.")
             assert self.rec is not None
             removed = self.rec["moves"].pop()
+            self.rec.pop("analysis", None)
             openings.annotate_game(self.rec)
             self.mode = "playing"
             self.rec["result"], self.rec["termination"], self.rec["ended_at"] = "*", None, None
@@ -323,6 +411,8 @@ class Session:
             assert self.rec is not None
             self.rec["moves"][-1].update({k: ev[k] for k in ("san", "san_es", "uci", "fen", "check")})
             self.rec["moves"][-1]["promotion_assumed"] = False
+            self.rec.pop("analysis", None)
+            self.rec["moves"][-1].pop("eval", None)
             openings.annotate_game(self.rec)
             self._log({"type": "info", "message": f"Promoción corregida: {ev['san_es']}."})
             self.storage.save(self.rec)
@@ -382,10 +472,13 @@ class Session:
             self.rec["moves"].append({k: ev[k] for k in ("ply", "number", "color", "san", "san_es", "uci", "fen", "check", "t")}
                                      | {"promotion_assumed": ev.get("promotion_assumed", False)})
             openings.annotate_game(self.rec)
+            self.rec.pop("analysis", None)
             self._save_snapshot(f"snap_{ev['ply']}.jpg", self.tracker.last_small)
             self._log({"type": "move", **{k: ev[k] for k in ("ply", "number", "color", "san", "san_es", "uci", "check")},
                        "manual": ev.get("manual", False)})
             self._push({"type": "move", "move": self.rec["moves"][-1]})
+            if self.live_eval:
+                self._eval_pool.submit(self._run_eval, self.rec["id"], ev["ply"], ev["fen"])
         elif t == "alert":
             self._n_alerts += 1
             name = f"alert_{self._n_alerts}.jpg"

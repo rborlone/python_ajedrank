@@ -102,3 +102,18 @@ table.games { width: 100%; border-collapse: collapse; }
 
 .opening { display: inline-flex; align-items: center; gap: 9px; margin-top: 10px; padding: 5px 13px 5px 6px; border-radius: 99px; background: rgba(96,165,250,.12); border: 1px solid rgba(96,165,250,.28); font-weight: 500; font-size: 14px; animation: pop .3s ease; }
 .eco { font-size: 11.5px; font-weight: 700; letter-spacing: .04em; padding: 2px 8px; border-radius: 99px; background: var(--grad); color: #06241a; }
+
+.boardwrap { display: flex; gap: 10px; align-items: stretch; margin-top: 4px; } .boardwrap .board { margin: 8px 0 4px; flex: 1; min-width: 0; }
+.evalbar { position: relative; width: 22px; margin: 8px 0 8px; border-radius: 8px; overflow: hidden; background: #20242d; border: 1px solid var(--line); flex: none; }
+.evalwhite { position: absolute; left: 0; right: 0; bottom: 0; background: #f1f4f8; transition: height .6s cubic-bezier(.3,.8,.3,1); }
+.evallabel { position: absolute; left: 0; right: 0; text-align: center; font-size: 10px; font-weight: 700; letter-spacing: -.02em; }
+.evallabel.bottom { bottom: 3px; color: #20242d; } .evallabel.top { top: 3px; color: #e9edf3; }
+.evalchart { width: 100%; height: 90px; border-radius: 10px; display: block; cursor: pointer; border: 1px solid var(--line); }
+.acc { display: flex; flex-direction: column; gap: 12px; } .accrow { display: flex; flex-direction: column; gap: 4px; }
+.accbar { height: 8px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; } .accbar > div { height: 100%; background: var(--grad); border-radius: 99px; transition: width .5s; }
+.mv .mark { margin-left: 3px; font-weight: 800; } .mv.inaccuracy .mark { color: var(--warn); } .mv.mistake .mark { color: #fb923c; } .mv.blunder .mark { color: var(--err); }
+.mv.sel .mark { color: #06241a !important; }
+.verdict { padding: 8px 12px; border-radius: 10px; background: rgba(255,255,255,.05); font-size: 14px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.verdict.best { background: rgba(74,222,128,.12); } .verdict.inaccuracy { background: rgba(251,191,36,.12); } .verdict.mistake { background: rgba(251,146,60,.14); } .verdict.blunder { background: rgba(251,113,133,.16); }
+.switch { display: flex; align-items: center; gap: 9px; cursor: pointer; font-size: 14px; } .switch.off { opacity: .5; cursor: not-allowed; } .switch input { accent-color: var(--accent); width: 16px; height: 16px; }
+.spinner { display: inline-block; width: 11px; height: 11px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -1px; } @keyframes spin { to { transform: rotate(360deg); } }

@@ -88,6 +88,7 @@ class Storage:
                 "white": r.get("white", ""),
                 "black": r.get("black", ""),
                 "opening": r.get("opening"),
+                "accuracy": (r.get("analysis") or {}).get("accuracy"),
                 "moves": len(r.get("moves", [])),
                 "alerts": sum(1 for e in r.get("log", []) if e.get("type") == "alert"),
             })

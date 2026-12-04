@@ -20,9 +20,10 @@ interface Props {
   lastMove?: string | null; // uci, p. ej. "e2e4"
   alertSquares?: string[];
   flipped?: boolean;
+  arrow?: string | null; // uci de la jugada que se quiere señalar, p. ej. "g1f3"
 }
 
-export default function Board({ fen, lastMove, alertSquares = [], flipped = false }: Props) {
+export default function Board({ fen, lastMove, alertSquares = [], flipped = false, arrow = null }: Props) {
   const grid = parseFen(fen);
   const pos = (r: number, c: number): [number, number] => {
     const rr = flipped ? 7 - r : r;
@@ -70,6 +71,19 @@ export default function Board({ fen, lastMove, alertSquares = [], flipped = fals
       }
     }
   }
+  let arrowEl = null;
+  if (arrow && arrow.length >= 4) {
+    const ctr = (sq: string): [number, number] => {
+      const [x, y] = pos(8 - Number(sq[1]), sq.charCodeAt(0) - 97);
+      return [x + S / 2, y + S / 2];
+    };
+    const [x1, y1] = ctr(arrow.slice(0, 2));
+    const [x2, y2] = ctr(arrow.slice(2, 4));
+    const len = Math.hypot(x2 - x1, y2 - y1) || 1;
+    const ex = x2 - ((x2 - x1) / len) * 26;
+    const ey = y2 - ((y2 - y1) / len) * 26;
+    arrowEl = <line x1={x1} y1={y1} x2={ex} y2={ey} stroke="#22c55e" strokeWidth={16} strokeLinecap="round" opacity={0.85} markerEnd="url(#head)" />;
+  }
   const labels = [];
   for (let i = 0; i < 8; i++) {
     const file = String.fromCharCode(97 + (flipped ? 7 - i : i));
@@ -87,9 +101,11 @@ export default function Board({ fen, lastMove, alertSquares = [], flipped = fals
         <linearGradient id="sqD" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#7e9a8a" /><stop offset="1" stopColor="#69867a" /></linearGradient>
         <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="4" stdDeviation="3.5" floodColor="#000" floodOpacity="0.45" /></filter>
       </defs>
+      <marker id="head" markerWidth="4" markerHeight="4" refX="2.2" refY="2" orient="auto"><path d="M0,0 L4,2 L0,4 z" fill="#22c55e" /></marker>
       <rect x={M - 4} y={-4} width={8 * S + 8} height={8 * S + 8} rx={10} fill="none" stroke="rgba(255,255,255,.08)" strokeWidth={2} />
       <g clipPath="url(#clip)">{cells}</g>
       {pieces}
+      {arrowEl}
       {labels}
     </svg>
   );

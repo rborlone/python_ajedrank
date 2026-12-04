@@ -7,6 +7,33 @@ export interface Opening {
   name: string;
 }
 
+export interface Eval {
+  cp: number | null; // centipeones desde el punto de vista de las blancas
+  mate: number | null; // jugadas hasta el mate (positivo: ganan blancas)
+  winner?: Color;
+}
+
+export type MoveClass = "best" | "good" | "inaccuracy" | "mistake" | "blunder";
+
+export interface MoveAnalysis {
+  ply: number;
+  class: MoveClass;
+  loss: number;
+  accuracy: number;
+  best_uci: string | null;
+  best_san: string | null;
+  best_san_es: string | null;
+}
+
+export interface Analysis {
+  engine: string;
+  depth: number;
+  evals: Eval[]; // posición 0..n
+  moves: MoveAnalysis[];
+  accuracy: Record<Color, number | null>;
+  counts: Record<Color, { inaccuracy: number; mistake: number; blunder: number }>;
+}
+
 export interface Move {
   ply: number;
   number: number;
@@ -19,6 +46,7 @@ export interface Move {
   t: number;
   promotion_assumed?: boolean;
   opening?: Opening | null;
+  eval?: Eval;
 }
 
 export interface LogEntry {
@@ -49,6 +77,7 @@ export interface Game {
   moves: Move[];
   log: LogEntry[];
   opening?: Opening | null;
+  analysis?: Analysis;
 }
 
 export interface ActiveAlert {
@@ -74,6 +103,7 @@ export interface Status {
   game_id: string | null;
   moves: number;
   warnings: string[];
+  engine: { available: boolean; live_eval: boolean };
 }
 
 export interface GameSummary {
@@ -87,6 +117,7 @@ export interface GameSummary {
   moves: number;
   alerts: number;
   opening?: Opening | null;
+  accuracy?: Record<Color, number | null> | null;
   live?: boolean;
 }
 
@@ -174,6 +205,14 @@ export function useLive(onAlert: (entry: LogEntry) => void) {
                 : g,
             );
             break;
+          case "eval":
+            setGame((g) =>
+              g ? { ...g, moves: g.moves.map((m) => (m.ply === ev.ply ? { ...m, eval: ev.eval } : m)) } : g,
+            );
+            break;
+          case "analysis_done":
+            setGame((g) => (g && g.id === ev.game_id ? ev.game : g));
+            break;
           case "log":
             setGame((g) => (g ? { ...g, log: [...g.log, ev.entry] } : g));
             break;
@@ -221,3 +260,31 @@ export function fmtTime(sec: number): string {
 export function resultText(r: string): string {
   return r === "1-0" ? "Ganan blancas" : r === "0-1" ? "Ganan negras" : r === "1/2-1/2" ? "Tablas" : "Sin terminar";
 }
+
+/** Probabilidad de ganar de las blancas (0-100) para una evaluación. */
+export function winPct(ev: Eval | null | undefined): number {
+  if (!ev) return 50;
+  if (ev.mate !== null) {
+    if (ev.mate === 0) return ev.winner === "black" ? 0 : 100;
+    return ev.mate > 0 ? 100 : 0;
+  }
+  const cp = ev.cp ?? 0;
+  return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1);
+}
+
+/** Texto corto de una evaluación: "+0.8", "-1.2", "#3". */
+export function evalLabel(ev: Eval | null | undefined): string {
+  if (!ev) return "";
+  if (ev.mate !== null) return ev.mate === 0 ? "#" : `#${Math.abs(ev.mate)}`;
+  const v = (ev.cp ?? 0) / 100;
+  return (v > 0 ? "+" : "") + v.toFixed(1);
+}
+
+export const CLASS_TEXT: Record<MoveClass, string> = {
+  best: "Mejor jugada",
+  good: "Buena jugada",
+  inaccuracy: "Imprecisión",
+  mistake: "Error",
+  blunder: "Error grave",
+};
+export const CLASS_MARK: Partial<Record<MoveClass, string>> = { inaccuracy: "?!", mistake: "?", blunder: "??" };

@@ -9,6 +9,9 @@ las valida con las reglas del ajedrez y las muestra en una web en directo, con r
 - **Seguimiento en directo**: detecta cada jugada, sabe a quién le toca y avisa de turno incorrecto,
   movimientos imposibles, jaque no resuelto o captura de pieza propia. La alerta se limpia sola al corregir.
 - **Reconocimiento de aperturas** (código ECO y nombre en español) con la base pública de Lichess.
+- **Análisis con Stockfish** (opcional): clasifica cada jugada (imprecisión, error, error grave), calcula la precisión
+  de cada jugador, dibuja el gráfico de ventaja y señala con una flecha la mejor jugada. Se ejecuta solo al terminar
+  la partida; en partidas antiguas, con el botón «Analizar». La evaluación en vivo es un interruptor (apagado por defecto).
 - **Historial**: cada partida se guarda con una captura de cámara por jugada; se puede repetir paso a paso y exportar a PGN.
 
 ## Cómo funciona la visión
@@ -20,33 +23,50 @@ los píxeles, rozar o torcer una pieza no cuenta como moverla.
 
 ## Requisitos
 
-- Linux con cámara USB compatible con V4L2, Python 3.11+ y Node 20+.
+- Linux con cámara USB compatible con V4L2 (una cámara solo puede usarla un programa a la vez: cierra el navegador u otras apps que la tengan abierta).
+- Python 3.11+ y Node 20+ con npm.
 - Un tablero con borde de color rojo, visto desde arriba y completo en la imagen.
+- **Opcional**: [Stockfish](https://stockfishchess.org) para el análisis de partidas. Debe estar en el `PATH`
+  (Fedora: `sudo dnf install stockfish` · Debian/Ubuntu: `sudo apt install stockfish`). Sin él, todo funciona salvo el análisis.
 
-## Puesta en marcha
+## Puesta en marcha desde cero
 
 ```bash
-# Backend
+git clone https://github.com/rborlone/python_ajedrank.git
+cd python_ajedrank
+
+# 1. Backend: entorno virtual y dependencias
 cd backend
-python -m venv .venv && ./.venv/bin/pip install -r requirements.txt
+python3 -m venv .venv
+./.venv/bin/pip install -r requirements.txt
 
-# Frontend (se compila y el backend lo sirve)
-cd ../frontend && npm install && npm run build
+# 2. Frontend: dependencias y compilación (el backend sirve el resultado)
+cd ../frontend
+npm install
+npm run build
 
-# Arrancar (http://127.0.0.1:8000)
-cd ../backend && ./.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
+# 3. Arrancar (desde backend/)
+cd ../backend
+./.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Variables de entorno opcionales: `CAMERA_INDEX` (cámara a usar; por defecto se prefiere una externa) y
-`AJEDRANK_DATA` (carpeta donde se guardan las partidas, por defecto `backend/data/games`).
+Abre <http://127.0.0.1:8000>. Para comprobar la cámara antes de empezar, la web muestra la imagen en directo;
+si hay varias cámaras se elige en la propia web. Para dejarlo corriendo en segundo plano:
+`setsid nohup ./.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 > ajedrank.log 2>&1 &`.
 
-Para desarrollar el frontend con recarga en caliente: `npm run dev` en `frontend/` (proxy a `:8000`).
+Variables de entorno opcionales: `CAMERA_INDEX` (cámara a usar; por defecto se prefiere una externa),
+`AJEDRANK_DATA` (carpeta donde se guardan las partidas, por defecto `backend/data/games`) y
+`STOCKFISH_PATH` (ruta de Stockfish si no está en el `PATH`).
+
+Para desarrollar el frontend con recarga en caliente: `npm run dev` en `frontend/` (proxy a `:8000`, web en <http://localhost:5173>).
 
 ## Uso
 
 1. Coloca las piezas en la posición inicial y retira las manos del tablero.
 2. Pulsa **Iniciar partida**. La primera calibración tarda unos segundos.
 3. Juega. Si una jugada se detecta mal, puedes **deshacer**, **indicarla a mano** o **re-sincronizar**.
+
+Al terminar la partida se analiza con Stockfish (si está instalado); en **Historial** puedes repetirla jugada a jugada con la evaluación.
 
 La primera partida usa solo la posición inicial para entrenar; el reconocimiento mejora a medida que juegas más.
 

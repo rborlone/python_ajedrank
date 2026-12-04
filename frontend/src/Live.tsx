@@ -1,6 +1,6 @@
 import { useState } from "react";
 import Board from "./Board";
-import { CameraPanel, LogList, MoveList, OpeningChip } from "./parts";
+import { AccuracySummary, CameraPanel, EvalBar, LogList, MoveList, OpeningChip } from "./parts";
 import { api, resultText, START_FEN, useAsync, type Game, type Status } from "./api";
 
 const STATE_TEXT: Record<string, string> = {
@@ -38,6 +38,8 @@ export default function Live({ status, game, connected }: { status: Status | nul
   const alert = tr?.alert ?? null;
   const camOk = status.camera.connected;
   const opening = last?.opening ?? game?.opening ?? null;
+  const liveEval = status.engine.live_eval;
+  const evalNow = liveEval ? last?.eval : undefined;
 
   return (
     <div className="live">
@@ -73,7 +75,10 @@ export default function Live({ status, game, connected }: { status: Status | nul
             </div>
           </div>
           {opening && <OpeningChip opening={opening} />}
-          <Board fen={fen} lastMove={last?.uci} alertSquares={alert?.squares} flipped={flipped} />
+          <div className="boardwrap">
+            {evalNow && <EvalBar ev={evalNow} />}
+            <Board fen={fen} lastMove={last?.uci} alertSquares={alert?.squares} flipped={flipped} />
+          </div>
           {game && (
             <div className="players">
               <span>⚪ {game.white}</span>
@@ -130,6 +135,11 @@ export default function Live({ status, game, connected }: { status: Status | nul
                 <input placeholder="Jugada manual: Cf3, e4, O-O, e2e4" value={manual} onChange={(e) => setManual(e.target.value)} />
                 <button disabled={busy}>Aplicar</button>
               </form>
+              <label className={`switch ${status.engine.available ? "" : "off"}`} title={status.engine.available ? "" : "Stockfish no está instalado"}>
+                <input type="checkbox" checked={liveEval} disabled={busy || !status.engine.available}
+                       onChange={(e) => run(() => api("/api/engine/live", "POST", { enabled: e.target.checked }))} />
+                <span>Evaluación en vivo (Stockfish)</span>
+              </label>
               <div className="row end">
                 <select value={result} onChange={(e) => setResult(e.target.value)}>
                   <option value="*">Sin resultado</option>
@@ -147,6 +157,11 @@ export default function Live({ status, game, connected }: { status: Status | nul
                 <b>{resultText(game.result)}</b>
                 {game.termination ? ` — ${game.termination}` : ""}
               </p>
+              {game.analysis ? (
+                <AccuracySummary analysis={game.analysis} white={game.white} black={game.black} />
+              ) : status.engine.available && game.moves.length > 0 ? (
+                <p className="muted small"><span className="spinner" /> Analizando la partida con Stockfish…</p>
+              ) : null}
               <div className="row">
                 <button className="primary" onClick={() => run(() => api("/api/game/reset", "POST")).then(() => setError(null))}>Nueva partida</button>
                 <a className="btn" href={`/api/games/${game.id}/pgn`}>Descargar PGN</a>
@@ -161,7 +176,7 @@ export default function Live({ status, game, connected }: { status: Status | nul
 
         <div className="card">
           <h3>Jugadas</h3>
-          <MoveList moves={game?.moves ?? []} selected={last?.ply} />
+          <MoveList moves={game?.moves ?? []} selected={last?.ply} analysis={game?.analysis} />
         </div>
 
         <div className="card logcard">
