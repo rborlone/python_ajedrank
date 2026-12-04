@@ -56,6 +56,7 @@ def _call(fn, *a, **kw):
 class StartBody(BaseModel):
     white: str = ""
     black: str = ""
+    force: bool = False
 
 
 class EndBody(BaseModel):
@@ -104,7 +105,7 @@ def live_eval(body: LiveEvalBody):
 
 @app.post("/api/game/start")
 def start_game(body: StartBody):
-    return _call(session.start_game, body.white, body.black)
+    return _call(session.start_game, body.white, body.black, body.force)
 
 
 @app.post("/api/game/end")

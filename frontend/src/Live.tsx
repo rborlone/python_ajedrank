@@ -169,6 +169,12 @@ export default function Live({ status, game, connected }: { status: Status | nul
             </>
           )}
           {error && <p className="err">{error}</p>}
+          {error?.startsWith("Tablero desordenado") && (
+            <button className="ghost" disabled={busy}
+                    onClick={() => run(() => api("/api/game/start", "POST", { white, black, force: true })).then(() => setError(null))}>
+              Iniciar de todos modos
+            </button>
+          )}
           {status.warnings.map((w) => (
             <p key={w} className="warn">{w}</p>
           ))}

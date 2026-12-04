@@ -168,7 +168,7 @@ class Session:
             raise SessionError("La cámara no entrega imágenes.")
         return frames
 
-    def start_game(self, white: str = "", black: str = "") -> dict:
+    def start_game(self, white: str = "", black: str = "", force: bool = False) -> dict:
         with self._lock:
             if self.mode == "playing":
                 raise SessionError("Ya hay una partida en curso. Termínala antes de empezar otra.")
@@ -200,8 +200,17 @@ class Session:
         past = occ.samples_from_games(self.storage.root)[-80:]
         if not past:
             warnings.append("Es la primera partida: el reconocimiento mejorará a medida que juegues más.")
+        if past:
+            # Se verifica con un modelo que NO ha visto el tablero de hoy; si no, daría siempre por buena la posición.
+            problems = self._check_initial(occ.fit(past, n_aug=1), small)
+            if problems and not force:
+                raise SessionError(
+                    "Tablero desordenado: no veo la posición inicial. " + "; ".join(problems)
+                    + ". Ordena las piezas y vuelve a pulsar «Iniciar partida»."
+                )
+            if problems:
+                warnings.append("Iniciada con el tablero desordenado (" + "; ".join(problems) + "). Las jugadas pueden detectarse mal.")
         model = occ.fit(past, session=(small, occ.INITIAL_LABELS))
-        warnings += self._check_initial(model, small)
 
         with self._lock:
             self.quad, self.rot = quad, k
@@ -233,13 +242,15 @@ class Session:
 
     @staticmethod
     def _check_initial(model: occ.OccupancyModel, small: np.ndarray) -> list[str]:
-        """Avisa (sin bloquear) si lo que se ve no parece la posición inicial."""
+        """Casillas donde lo visto no coincide con la posición inicial (con descripción)."""
         P = model.predict_proba(small)
         obs = P.argmax(1)
-        bad = [chess.square_name(v.chess_sq(i)) for i in range(64) if obs[i] != occ.INITIAL_LABELS[i] and P[i, obs[i]] >= 0.8]
-        if bad:
-            return [f"Aviso: en {', '.join(bad)} no veo lo que debería haber en la posición inicial. Revisa las piezas."]
-        return []
+        name = {occ.EMPTY: "vacía", occ.WHITE: "pieza blanca", occ.BLACK: "pieza negra"}
+        out = []
+        for i in range(64):
+            if obs[i] != occ.INITIAL_LABELS[i] and P[i, obs[i]] >= 0.8:
+                out.append(f"{chess.square_name(v.chess_sq(i))}: veo {name[int(obs[i])]}, debería haber {name[occ.INITIAL_LABELS[i]]}")
+        return out
 
     def end_game(self, result: str | None = None) -> dict:
         with self._lock:
