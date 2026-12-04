@@ -39,7 +39,8 @@ export default function Live({ status, game, connected }: { status: Status | nul
   const camOk = status.camera.connected;
   const opening = last?.opening ?? game?.opening ?? null;
   const liveEval = status.engine.live_eval;
-  const evalNow = liveEval ? last?.eval : undefined;
+  // última evaluación disponible: así la barra no parpadea mientras Stockfish calcula la jugada nueva
+  const evalNow = liveEval ? [...(game?.moves ?? [])].reverse().find((m) => m.eval)?.eval : undefined;
 
   return (
     <div className="live">
@@ -76,7 +77,7 @@ export default function Live({ status, game, connected }: { status: Status | nul
           </div>
           {opening && <OpeningChip opening={opening} />}
           <div className="boardwrap">
-            {evalNow && <EvalBar ev={evalNow} />}
+            {liveEval && <EvalBar ev={evalNow} />}
             <Board fen={fen} lastMove={last?.uci} alertSquares={alert?.squares} flipped={flipped} />
           </div>
           {game && (
