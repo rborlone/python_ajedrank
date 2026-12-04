@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { CLASS_MARK, evalLabel, fmtTime, winPct, type Analysis, type Eval, type LogEntry, type Move, type Opening } from "./api";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { CLASS_MARK, evalLabel, fmtClock, fmtTime, winPct, type Analysis, type ClockState, type Color, type Eval, type LogEntry, type Move, type Opening } from "./api";
 
 /** Lista de jugadas en dos columnas (blancas / negras). */
 export function MoveList({
@@ -175,4 +175,32 @@ export function AccuracySummary({ analysis, white, black }: { analysis: Analysis
     );
   };
   return <div className="acc">{row("white", white)}{row("black", black)}</div>;
+}
+
+/** Tiempo restante de cada bando, con la cuenta corriendo en pantalla entre mensajes del servidor. */
+export function useClockMs(clock: ClockState | null | undefined): (c: Color) => number | null {
+  const [, setTick] = useState(0);
+  const stamp = useMemo(() => performance.now(), [clock]); // instante en que llegó esta lectura
+  useEffect(() => {
+    if (!clock?.running) return;
+    const id = setInterval(() => setTick((t) => t + 1), 100);
+    return () => clearInterval(id);
+  }, [clock?.running]);
+  return (c) => {
+    if (!clock) return null;
+    const base = c === "white" ? clock.white_ms : clock.black_ms;
+    return Math.max(0, base - (clock.running && clock.turn === c ? performance.now() - stamp : 0));
+  };
+}
+
+/** Reloj de un bando: nombre y tiempo. Se resalta el que corre y se pone rojo cuando queda poco. */
+export function ClockFace({ color, name, ms, active, paused }: { color: Color; name: string; ms: number | null; active: boolean; paused?: boolean }) {
+  if (ms === null) return null;
+  const low = ms < 30_000;
+  return (
+    <div className={`clockface ${active ? "active" : ""} ${low ? "low" : ""} ${ms <= 0 ? "out" : ""}`}>
+      <span className="who"><i className={`dot ${color}`} />{name}</span>
+      <span className="time">{paused ? "⏸ " : ""}{fmtClock(ms)}</span>
+    </div>
+  );
 }

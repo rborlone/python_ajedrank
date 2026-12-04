@@ -136,3 +136,15 @@ header .logo { height: 34px; width: auto; filter: drop-shadow(0 2px 4px rgba(0,0
 
 .themebtn { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; }
 .themebtn svg { width: 18px; height: 18px; }
+
+.clockface { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; margin: 6px 0; border-radius: 12px; background: rgb(var(--ov) / .05); border: 1px solid var(--line); transition: background .2s, border-color .2s; }
+.clockface .who { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.clockface .dot { width: 12px; height: 12px; flex: none; }
+.clockface .time { font-variant-numeric: tabular-nums; font-size: 26px; font-weight: 700; letter-spacing: -.02em; color: var(--muted); }
+.clockface.active { background: rgb(var(--ov) / .1); border-color: var(--accent); }
+.clockface.active .time, .clockface.active .who { color: var(--text); }
+.clockface.low .time { color: var(--err); }
+.clockface.low.active { animation: lowpulse 1s ease-in-out infinite; }
+.clockface.out { background: rgba(251,113,133,.16); border-color: var(--err); }
+@keyframes lowpulse { 50% { background: rgba(251,113,133,.14); } }
+.tcrow { flex-wrap: wrap; } .tcrow select { flex: 1; min-width: 140px; } .tcnum { width: 64px; text-align: center; }

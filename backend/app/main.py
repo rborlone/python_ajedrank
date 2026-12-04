@@ -57,6 +57,11 @@ class StartBody(BaseModel):
     white: str = ""
     black: str = ""
     force: bool = False
+    clock: dict | None = None  # {"minutes": 5, "increment": 2}; sin él, no hay reloj
+
+
+class ClockBody(BaseModel):
+    paused: bool
 
 
 class EndBody(BaseModel):
@@ -116,12 +121,17 @@ def live_eval(body: LiveEvalBody):
 
 @app.post("/api/game/start")
 def start_game(body: StartBody):
-    return _call(session.start_game, body.white, body.black, body.force)
+    return _call(session.start_game, body.white, body.black, body.force, body.clock)
 
 
 @app.post("/api/game/end")
 def end_game(body: EndBody):
     return _call(session.end_game, body.result)
+
+
+@app.post("/api/game/clock")
+def game_clock(body: ClockBody):
+    return _call(session.pause_clock, body.paused)
 
 
 @app.post("/api/game/reset")
@@ -177,7 +187,7 @@ def list_games():
         games.insert(0, {
             "id": cur["id"], "started_at": cur["started_at"], "ended_at": None, "result": "*",
             "termination": "en curso", "white": cur["white"], "black": cur["black"],
-            "moves": len(cur["moves"]), "opening": cur.get("opening"), "accuracy": None, "alerts": sum(1 for e in cur["log"] if e.get("type") == "alert"),
+            "moves": len(cur["moves"]), "clock": cur.get("clock"), "opening": cur.get("opening"), "accuracy": None, "alerts": sum(1 for e in cur["log"] if e.get("type") == "alert"),
             "live": True,
         })
     return {"games": games}

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Board from "./Board";
-import { AccuracySummary, EvalBar, EvalChart, LogList, MoveList, OpeningChip } from "./parts";
-import { api, CLASS_TEXT, fmtTime, resultText, START_FEN, type Game, type GameSummary, type LogEntry } from "./api";
+import { AccuracySummary, ClockFace, EvalBar, EvalChart, LogList, MoveList, OpeningChip } from "./parts";
+import { api, CLASS_TEXT, clockLabel, fmtTime, resultText, START_FEN, type Game, type GameSummary, type LogEntry } from "./api";
 
 function fmtDate(iso: string | null): string {
   if (!iso) return "—";
@@ -45,7 +45,7 @@ function GameList({ onOpen }: { onOpen: (id: string) => void }) {
           {shown.map((g) => (
             <tr key={g.id} onClick={() => onOpen(g.id)} className="clickable">
               <td>{fmtDate(g.started_at)}</td>
-              <td>{g.white} vs {g.black}</td>
+              <td>{g.white} vs {g.black}{g.clock ? <span className="muted small"> · ⏱ {clockLabel(g.clock)}</span> : null}</td>
               <td>{g.opening ? <><span className="eco">{g.opening.eco}</span> {g.opening.name}</> : <span className="muted">—</span>}</td>
               <td>{g.accuracy ? <span className="muted">⚪ {g.accuracy.white?.toFixed(0) ?? "—"} · ⚫ {g.accuracy.black?.toFixed(0) ?? "—"}</span> : <span className="muted">—</span>}</td>
               <td>{g.moves}</td>
@@ -142,6 +142,13 @@ function Replay({ id, onBack }: { id: string; onBack: () => void }) {
   const curAn = analysis && ply > 0 ? analysis.moves[ply - 1] : undefined;
   const poor = curAn && ["inaccuracy", "mistake", "blunder"].includes(curAn.class) && curAn.best_uci;
   const evalHere = analysis ? analysis.evals[ply] : cur?.eval;
+  // relojes tras la jugada que se está viendo (en la posición inicial, el tiempo base): [arriba, abajo]
+  const clockFaces = game.clock ? (() => {
+    const times = cur?.clock ?? { white: game.clock.base, black: game.clock.base };
+    const turn = ply % 2 === 0 ? "white" : "black";
+    const face = (c: "white" | "black") => <ClockFace key={c} color={c} name={c === "white" ? game.white : game.black} ms={times[c] * 1000} active={turn === c && ply < total} />;
+    return flipped ? [face("white"), face("black")] : [face("black"), face("white")];
+  })() : null;
   // para ver «qué debió jugar» se muestra la posición anterior con la flecha de la mejor jugada
   const prevFen = ply > 1 ? game.moves[ply - 2].fen : START_FEN;
   const fen = showBest && poor ? prevFen : cur?.fen ?? START_FEN;
@@ -170,11 +177,13 @@ function Replay({ id, onBack }: { id: string; onBack: () => void }) {
             <span>{resultText(game.result)}{game.termination ? ` · ${game.termination}` : ""}</span>
           </div>
           {opening && <OpeningChip opening={opening} />}
+          {clockFaces?.[0]}
           <div className="boardwrap">
             {evalHere && <EvalBar ev={evalHere} />}
             <Board fen={fen} lastMove={showBest && poor ? null : cur?.uci} alertSquares={alertsHere.flatMap((a) => a.squares ?? [])}
                    flipped={flipped} arrow={showBest && poor ? curAn!.best_uci : null} />
           </div>
+          {clockFaces?.[1]}
           <div className="controls">
             <button onClick={() => go(0)} disabled={ply === 0} title="Inicio">⏮</button>
             <button onClick={() => go(ply - 1)} disabled={ply === 0} title="Anterior (←)">◀</button>

@@ -47,6 +47,7 @@ export interface Move {
   promotion_assumed?: boolean;
   opening?: Opening | null;
   eval?: Eval;
+  clock?: Record<Color, number>; // segundos que le quedaban a cada bando tras la jugada
 }
 
 export interface LogEntry {
@@ -66,6 +67,18 @@ export interface LogEntry {
   cleared?: boolean;
 }
 
+export interface ClockState {
+  white_ms: number;
+  black_ms: number;
+  turn: Color;
+  running: boolean;
+  base_s: number;
+  inc_s: number;
+  flagged: Color | null;
+}
+
+export interface ClockConfig { base: number; inc: number }
+
 export interface Game {
   id: string;
   started_at: string;
@@ -78,6 +91,7 @@ export interface Game {
   log: LogEntry[];
   opening?: Opening | null;
   analysis?: Analysis;
+  clock?: ClockConfig;
 }
 
 export interface ActiveAlert {
@@ -105,6 +119,7 @@ export interface Status {
   warnings: string[];
   engine: { available: boolean; live_eval: boolean };
   lens: { k1: number };
+  clock: ClockState | null;
 }
 
 export interface GameSummary {
@@ -119,6 +134,7 @@ export interface GameSummary {
   alerts: number;
   opening?: Opening | null;
   accuracy?: Record<Color, number | null> | null;
+  clock?: ClockConfig | null;
   live?: boolean;
 }
 
@@ -289,3 +305,17 @@ export const CLASS_TEXT: Record<MoveClass, string> = {
   blunder: "Error grave",
 };
 export const CLASS_MARK: Partial<Record<MoveClass, string>> = { inaccuracy: "?!", mistake: "?", blunder: "??" };
+
+/** "m:ss" (o "h:mm:ss"; con décimas cuando quedan menos de 10 s). */
+export function fmtClock(ms: number): string {
+  const s = Math.max(0, ms) / 1000;
+  if (s < 10) return s.toFixed(1);
+  const t = Math.floor(s);
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
+  return h ? `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}` : `${m}:${String(sec).padStart(2, "0")}`;
+}
+
+/** "5+2" a partir de la configuración del reloj. */
+export function clockLabel(c: ClockConfig | null | undefined): string {
+  return c ? `${Number((c.base / 60).toFixed(2))}+${c.inc}` : "";
+}
