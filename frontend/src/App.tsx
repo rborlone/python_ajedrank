@@ -30,6 +30,13 @@ export default function App() {
   const [tab, setTab] = useState<"live" | "history">("live");
   const [openId, setOpenId] = useState<string | null>(null);
   const [sound, setSound] = useState(() => localStorage.getItem("sound") !== "off");
+  const [theme, setTheme] = useState<"dark" | "light">(() => (document.documentElement.dataset.theme === "light" ? "light" : "dark"));
+  const toggleTheme = () => {
+    const t = theme === "dark" ? "light" : "dark";
+    setTheme(t);
+    document.documentElement.dataset.theme = t;
+    localStorage.setItem("theme", t);
+  };
   const beep = useBeep(sound);
   const onAlert = useCallback((e: LogEntry) => { if (e.severity !== "info") beep(); }, [beep]);
   const { status, game, connected } = useLive(onAlert);
@@ -42,7 +49,7 @@ export default function App() {
   return (
     <div className="app">
       <header>
-        <h1>♞ Ajedrank</h1>
+        <h1><img className="logo" src={`${import.meta.env.BASE_URL}pieces/wn.svg`} alt="" />Ajedrank</h1>
         <nav>
           <button className={tab === "live" ? "on" : ""} onClick={() => setTab("live")}>En vivo</button>
           <button className={tab === "history" ? "on" : ""} onClick={() => { setTab("history"); setOpenId(null); }}>Partidas</button>
@@ -54,6 +61,13 @@ export default function App() {
             onClick={() => { const v = !sound; setSound(v); localStorage.setItem("sound", v ? "on" : "off"); }}
           >
             {sound ? "🔔" : "🔕"}
+          </button>
+          <button className="ghost themebtn" title={theme === "dark" ? "Cambiar a tema claro" : "Cambiar a tema oscuro"} aria-label="Cambiar tema" onClick={toggleTheme}>
+            {theme === "dark" ? (
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
+            ) : (
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" /></svg>
+            )}
           </button>
           <span className={`conn ${connected ? "up" : "down"}`}>{connected ? "conectado" : "sin conexión"}</span>
         </div>
