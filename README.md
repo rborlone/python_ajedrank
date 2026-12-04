@@ -3,6 +3,14 @@
 Detecta con una cámara USB cenital las jugadas de una partida de ajedrez sobre un **tablero físico**,
 las valida con las reglas del ajedrez y las muestra en una web en directo, con registro, alertas e historial.
 
+## Cómo se ve
+
+Partida con reloj que terminó por bandera (las blancas se quedaron sin tiempo) y el panel de la cámara con el tablero detectado:
+
+![Partida con reloj terminada por tiempo agotado](docs/screenshots/reloj-tiempo-agotado.jpg)
+
+![Panel de la cámara con el tablero detectado](docs/screenshots/camara-tablero.jpg)
+
 ## Qué hace
 
 - **Detección automática del tablero** por su borde rojo, y orientación automática (las blancas quedan abajo).
@@ -12,6 +20,9 @@ las valida con las reglas del ajedrez y las muestra en una web en directo, con r
 - **Análisis con Stockfish** (opcional): clasifica cada jugada (imprecisión, error, error grave), calcula la precisión
   de cada jugador, dibuja el gráfico de ventaja y señala con una flecha la mejor jugada. Se ejecuta solo al terminar
   la partida; en partidas antiguas, con el botón «Analizar». La evaluación en vivo es un interruptor (apagado por defecto).
+- **Reloj de ajedrez**: ritmo base + incremento (de 1+0 a 60+0 o personalizado), que cambia de turno solo al
+  detectar cada jugada. La partida termina por tiempo agotado y se puede pausar el reloj. Los tiempos de cada jugada
+  se guardan y salen en el PGN.
 - **Historial**: cada partida se guarda con una captura de cámara por jugada; se puede repetir paso a paso y exportar a PGN.
 
 ## Cómo funciona la visión
@@ -63,7 +74,7 @@ Para desarrollar el frontend con recarga en caliente: `npm run dev` en `frontend
 ## Uso
 
 1. Coloca las piezas en la posición inicial y retira las manos del tablero.
-2. Pulsa **Iniciar partida**. La primera calibración tarda unos segundos.
+2. Elige el **Reloj** (o «Sin reloj») y pulsa **Iniciar partida**. La primera calibración tarda unos segundos.
 3. Juega. Si una jugada se detecta mal, puedes **deshacer**, **indicarla a mano** o **re-sincronizar**.
 
 Al terminar la partida se analiza con Stockfish (si está instalado); en **Historial** puedes repetirla jugada a jugada con la evaluación.
