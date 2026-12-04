@@ -1,0 +1,223 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+
+export type Color = "white" | "black";
+
+export interface Opening {
+  eco: string;
+  name: string;
+}
+
+export interface Move {
+  ply: number;
+  number: number;
+  color: Color;
+  san: string;
+  san_es: string;
+  uci: string;
+  fen: string;
+  check: boolean;
+  t: number;
+  promotion_assumed?: boolean;
+  opening?: Opening | null;
+}
+
+export interface LogEntry {
+  t: number;
+  at: string;
+  type: "move" | "alert" | "info";
+  message?: string;
+  severity?: "error" | "warning" | "info";
+  kind?: string;
+  squares?: string[];
+  snapshot?: string;
+  ply?: number;
+  san_es?: string;
+  color?: Color;
+  number?: number;
+  manual?: boolean;
+  cleared?: boolean;
+}
+
+export interface Game {
+  id: string;
+  started_at: string;
+  ended_at: string | null;
+  white: string;
+  black: string;
+  result: string;
+  termination: string | null;
+  moves: Move[];
+  log: LogEntry[];
+  opening?: Opening | null;
+}
+
+export interface ActiveAlert {
+  kind: string;
+  severity: "error" | "warning" | "info";
+  message: string;
+  squares: string[];
+}
+
+export interface Status {
+  mode: "idle" | "playing" | "finished";
+  camera: { index: number | null; name: string; connected: boolean; error: string | null };
+  board_detected: boolean;
+  tracker: {
+    state: "idle" | "moving" | "occluded" | "stable" | "alert" | "over";
+    turn: Color;
+    fen: string;
+    ply: number;
+    check: boolean;
+    over: boolean;
+    alert: ActiveAlert | null;
+  } | null;
+  game_id: string | null;
+  moves: number;
+  warnings: string[];
+}
+
+export interface GameSummary {
+  id: string;
+  started_at: string;
+  ended_at: string | null;
+  result: string;
+  termination: string | null;
+  white: string;
+  black: string;
+  moves: number;
+  alerts: number;
+  opening?: Opening | null;
+  live?: boolean;
+}
+
+export const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+
+export async function api<T = unknown>(path: string, method = "GET", body?: unknown): Promise<T> {
+  const res = await fetch(path, {
+    method,
+    headers: body ? { "content-type": "application/json" } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!res.ok) {
+    let detail = `Error ${res.status}`;
+    try {
+      const j = await res.json();
+      if (j.detail) detail = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail);
+    } catch {
+      /* sin cuerpo JSON */
+    }
+    throw new Error(detail);
+  }
+  return res.json() as Promise<T>;
+}
+
+/** Estado en vivo vía WebSocket, con reconexión automática. */
+export function useLive(onAlert: (entry: LogEntry) => void) {
+  const [status, setStatus] = useState<Status | null>(null);
+  const [game, setGame] = useState<Game | null>(null);
+  const [connected, setConnected] = useState(false);
+  const alertCb = useRef(onAlert);
+  alertCb.current = onAlert;
+
+  useEffect(() => {
+    let ws: WebSocket | null = null;
+    let timer: number | undefined;
+    let closed = false;
+    let retry = 0;
+
+    const connect = () => {
+      const proto = location.protocol === "https:" ? "wss" : "ws";
+      ws = new WebSocket(`${proto}://${location.host}/ws`);
+      ws.onopen = () => {
+        retry = 0;
+        setConnected(true);
+      };
+      ws.onclose = () => {
+        setConnected(false);
+        if (!closed) timer = window.setTimeout(connect, Math.min(1000 * 2 ** retry++, 8000));
+      };
+      ws.onmessage = (m) => {
+        const ev = JSON.parse(m.data);
+        switch (ev.type) {
+          case "hello":
+            setStatus(ev.status);
+            setGame(ev.game);
+            break;
+          case "status":
+            setStatus(ev.status);
+            break;
+          case "game_started":
+          case "game_ended":
+          case "undo":
+          case "move_replaced":
+            setGame(ev.game);
+            break;
+          case "move":
+            setGame((g) =>
+              g && !g.moves.some((x) => x.ply === ev.move.ply)
+                ? {
+                    ...g,
+                    moves: [...g.moves, ev.move],
+                    log: [
+                      ...g.log,
+                      {
+                        t: ev.move.t,
+                        at: new Date().toISOString(),
+                        type: "move",
+                        ply: ev.move.ply,
+                        number: ev.move.number,
+                        color: ev.move.color,
+                        san_es: ev.move.san_es,
+                      },
+                    ],
+                  }
+                : g,
+            );
+            break;
+          case "log":
+            setGame((g) => (g ? { ...g, log: [...g.log, ev.entry] } : g));
+            break;
+          case "alert":
+            alertCb.current(ev.entry);
+            break;
+        }
+      };
+    };
+    connect();
+    return () => {
+      closed = true;
+      window.clearTimeout(timer);
+      ws?.close();
+    };
+  }, []);
+
+  return { status, game, connected };
+}
+
+export function useAsync() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const run = useCallback(async <T,>(fn: () => Promise<T>): Promise<T | undefined> => {
+    setBusy(true);
+    setError(null);
+    try {
+      return await fn();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      return undefined;
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+  return { busy, error, run, setError };
+}
+
+export function fmtTime(sec: number): string {
+  const s = Math.max(0, Math.round(sec));
+  const m = Math.floor(s / 60);
+  return `${m}:${String(s % 60).padStart(2, "0")}`;
+}
+
+export function resultText(r: string): string {
+  return r === "1-0" ? "Ganan blancas" : r === "0-1" ? "Ganan negras" : r === "1/2-1/2" ? "Tablas" : "Sin terminar";
+}

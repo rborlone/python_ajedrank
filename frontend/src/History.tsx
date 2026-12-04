@@ -1,0 +1,177 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import Board from "./Board";
+import { LogList, MoveList, OpeningChip } from "./parts";
+import { api, fmtTime, resultText, START_FEN, type Game, type GameSummary, type LogEntry } from "./api";
+
+function fmtDate(iso: string | null): string {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleString("es-CL", { dateStyle: "medium", timeStyle: "short" });
+}
+
+export default function History({ openId, setOpenId }: { openId: string | null; setOpenId: (id: string | null) => void }) {
+  return openId ? <Replay id={openId} onBack={() => setOpenId(null)} /> : <GameList onOpen={setOpenId} />;
+}
+
+function GameList({ onOpen }: { onOpen: (id: string) => void }) {
+  const [games, setGames] = useState<GameSummary[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [filter, setFilter] = useState("");
+  const load = useCallback(() => {
+    api<{ games: GameSummary[] }>("/api/games").then((r) => setGames(r.games)).catch((e) => setErr(String(e.message ?? e)));
+  }, []);
+  useEffect(load, [load]);
+
+  if (err) return <p className="err">{err}</p>;
+  if (!games) return <p className="muted">Cargando…</p>;
+  if (!games.length) return <div className="card"><p className="muted">Todavía no hay partidas guardadas. Inicia una desde «En vivo».</p></div>;
+  const names = [...new Set(games.map((g) => g.opening?.name).filter((n): n is string => !!n))].sort();
+  const shown = filter ? games.filter((g) => g.opening?.name === filter) : games;
+  return (
+    <div className="card">
+      {names.length > 0 && (
+        <div className="row">
+          <label className="muted small" htmlFor="opf">Apertura</label>
+          <select id="opf" value={filter} onChange={(e) => setFilter(e.target.value)}>
+            <option value="">Todas ({games.length})</option>
+            {names.map((n) => <option key={n} value={n}>{n} ({games.filter((g) => g.opening?.name === n).length})</option>)}
+          </select>
+        </div>
+      )}
+      <table className="games">
+        <thead>
+          <tr><th>Fecha</th><th>Jugadores</th><th>Apertura</th><th>Jugadas</th><th>Resultado</th><th>Alertas</th><th /></tr>
+        </thead>
+        <tbody>
+          {shown.map((g) => (
+            <tr key={g.id} onClick={() => onOpen(g.id)} className="clickable">
+              <td>{fmtDate(g.started_at)}</td>
+              <td>{g.white} vs {g.black}</td>
+              <td>{g.opening ? <><span className="eco">{g.opening.eco}</span> {g.opening.name}</> : <span className="muted">—</span>}</td>
+              <td>{g.moves}</td>
+              <td>{g.live ? <span className="tag">En curso</span> : resultText(g.result)}</td>
+              <td>{g.alerts ? <span className="tag danger">{g.alerts}</span> : "0"}</td>
+              <td>
+                {!g.live && (
+                  <button
+                    className="ghost"
+                    title="Borrar partida"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (confirm("¿Borrar esta partida y sus capturas? No se puede deshacer."))
+                        api(`/api/games/${g.id}`, "DELETE").then(load).catch((er) => setErr(er.message));
+                    }}
+                  >🗑</button>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function Replay({ id, onBack }: { id: string; onBack: () => void }) {
+  const [game, setGame] = useState<Game | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [ply, setPly] = useState(0);
+  const [auto, setAuto] = useState(false);
+  const [snap, setSnap] = useState<string | null>(null); // nombre de captura mostrada
+  const [flipped, setFlipped] = useState(false);
+  const total = game?.moves.length ?? 0;
+
+  useEffect(() => {
+    api<Game>(`/api/games/${id}`).then((g) => { setGame(g); setPly(g.moves.length); }).catch((e) => setErr(e.message));
+  }, [id]);
+
+  const go = useCallback((p: number) => { setPly(Math.max(0, Math.min(total, p))); setSnap(null); }, [total]);
+  const goRef = useRef(go);
+  goRef.current = go;
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLElement && ["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName)) return;
+      if (e.key === "ArrowLeft") setPly((p) => Math.max(0, p - 1));
+      else if (e.key === "ArrowRight") setPly((p) => Math.min(total, p + 1));
+      else if (e.key === "Home") setPly(0);
+      else if (e.key === "End") setPly(total);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [total]);
+
+  useEffect(() => {
+    if (!auto) return;
+    const t = window.setInterval(() => setPly((p) => (p >= total ? (setAuto(false), p) : p + 1)), 1200);
+    return () => window.clearInterval(t);
+  }, [auto, total]);
+
+  if (err) return <div className="card"><p className="err">{err}</p><button onClick={onBack}>Volver</button></div>;
+  if (!game) return <p className="muted">Cargando…</p>;
+
+  const cur = ply > 0 ? game.moves[ply - 1] : null;
+  const fen = cur?.fen ?? START_FEN;
+  const alertsHere = game.log.filter((e) => e.type === "alert" && e.ply === ply);
+  const shownSnap = snap ?? `snap_${ply}.jpg`;
+  const select = (e: LogEntry) => {
+    if (e.ply !== undefined) setPly(Math.min(e.ply, total));
+    setSnap(e.type === "alert" && e.snapshot ? e.snapshot : null);
+  };
+  const prevT = ply > 1 ? game.moves[ply - 2].t : 0;
+  const opening = cur?.opening ?? null;
+
+  return (
+    <div className="live">
+      <section className="left">
+        <div className="row between">
+          <button onClick={onBack}>← Partidas</button>
+          <div className="row">
+            <a className="btn" href={`/api/games/${game.id}/pgn`}>PGN</a>
+            <button className="ghost" onClick={() => setFlipped((f) => !f)} title="Girar tablero">⇅</button>
+          </div>
+        </div>
+        <div className="card boardcard">
+          <div className="row between">
+            <b>{game.white} vs {game.black}</b>
+            <span>{resultText(game.result)}{game.termination ? ` · ${game.termination}` : ""}</span>
+          </div>
+          {opening && <OpeningChip opening={opening} />}
+          <Board fen={fen} lastMove={cur?.uci} alertSquares={alertsHere.flatMap((a) => a.squares ?? [])} flipped={flipped} />
+          <div className="controls">
+            <button onClick={() => go(0)} disabled={ply === 0} title="Inicio">⏮</button>
+            <button onClick={() => go(ply - 1)} disabled={ply === 0} title="Anterior (←)">◀</button>
+            <button className="primary" onClick={() => { if (ply >= total) go(0); setAuto((a) => !a); }}>{auto ? "⏸" : "▶"}</button>
+            <button onClick={() => go(ply + 1)} disabled={ply >= total} title="Siguiente (→)">▶|</button>
+            <button onClick={() => go(total)} disabled={ply >= total} title="Final">⏭</button>
+          </div>
+          <input type="range" min={0} max={total} value={ply} onChange={(e) => go(Number(e.target.value))} className="slider" />
+          <p className="muted small center">
+            {cur ? `Jugada ${ply} de ${total}: ${cur.san_es} · ${fmtTime(cur.t - prevT)} de reflexión` : "Posición inicial"}
+          </p>
+        </div>
+        {alertsHere.map((a, i) => (
+          <div key={i} className={`banner ${a.severity}`}><strong>Alerta en esta posición</strong><span>{a.message}</span></div>
+        ))}
+        <div className="card">
+          <div className="row between">
+            <h3>Lo que vio la cámara</h3>
+            {snap && <button className="ghost" onClick={() => setSnap(null)}>Ver la jugada</button>}
+          </div>
+          <img key={shownSnap} className="snap" src={`/api/games/${game.id}/snap/${shownSnap}`} alt="Captura de la cámara"
+               onError={(e) => ((e.target as HTMLImageElement).style.visibility = "hidden")}
+               onLoad={(e) => ((e.target as HTMLImageElement).style.visibility = "visible")} />
+        </div>
+      </section>
+      <section className="right">
+        <div className="card">
+          <h3>Jugadas</h3>
+          <MoveList moves={game.moves} selected={ply || undefined} onSelect={go} />
+        </div>
+        <div className="card logcard">
+          <h3>Registro</h3>
+          <LogList log={game.log} onSelect={select} />
+        </div>
+      </section>
+    </div>
+  );
+}

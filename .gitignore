@@ -1,0 +1,15 @@
+# Entornos y dependencias
+backend/.venv/
+frontend/node_modules/
+frontend/dist/
+__pycache__/
+*.pyc
+
+# Datos personales: partidas y capturas de cámara (nombres de jugadores, imágenes del entorno)
+backend/data/games/
+backend/samples/
+
+# Varios
+*.log
+.env
+.DS_Store
