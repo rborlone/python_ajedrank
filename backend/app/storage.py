@@ -88,6 +88,7 @@ class Storage:
                 "white": r.get("white", ""),
                 "black": r.get("black", ""),
                 "opening": r.get("opening"),
+                "clock": r.get("clock"),
                 "accuracy": (r.get("analysis") or {}).get("accuracy"),
                 "moves": len(r.get("moves", [])),
                 "alerts": sum(1 for e in r.get("log", []) if e.get("type") == "alert"),
@@ -110,6 +111,9 @@ def to_pgn(rec: dict) -> str:
     game.headers["White"] = rec.get("white") or "Blancas"
     game.headers["Black"] = rec.get("black") or "Negras"
     game.headers["Result"] = rec.get("result", "*")
+    if rec.get("clock"):
+        c = rec["clock"]
+        game.headers["TimeControl"] = f"{int(c['base'])}+{int(c['inc'])}" if c.get("base") else "-"
     if rec.get("opening"):
         game.headers["ECO"] = rec["opening"]["eco"]
         game.headers["Opening"] = rec["opening"]["name"]
@@ -119,6 +123,9 @@ def to_pgn(rec: dict) -> str:
         mv = chess.Move.from_uci(m["uci"])
         node = node.add_variation(mv)
         board.push(mv)
+        clk = (m.get("clock") or {}).get(m.get("color"))
+        if clk is not None:
+            node.set_clock(float(clk))
     out = io.StringIO()
     print(game, file=out, end="\n\n")
     return out.getvalue()

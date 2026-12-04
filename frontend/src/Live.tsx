@@ -1,6 +1,6 @@
 import { useState } from "react";
 import Board from "./Board";
-import { AccuracySummary, CameraPanel, EvalBar, LogList, MoveList, OpeningChip } from "./parts";
+import { AccuracySummary, CameraPanel, ClockFace, EvalBar, LogList, MoveList, OpeningChip, useClockMs } from "./parts";
 import { api, resultText, START_FEN, useAsync, type Game, type Status } from "./api";
 
 const STATE_TEXT: Record<string, string> = {
@@ -28,6 +28,10 @@ export default function Live({ status, game, connected }: { status: Status | nul
   const [result, setResult] = useState("*");
   const [manual, setManual] = useState("");
   const [flipped, setFlipped] = useState(false);
+  const [tc, setTc] = useState(() => localStorage.getItem("tc") || "none");
+  const [customMin, setCustomMin] = useState("5");
+  const [customInc, setCustomInc] = useState("0");
+  const clockMs = useClockMs(status?.clock);
 
   if (!status) return <div className="card"><p>{connected ? "Cargando…" : "Conectando con el servidor…"}</p></div>;
 
@@ -41,6 +45,17 @@ export default function Live({ status, game, connected }: { status: Status | nul
   const opening = last?.opening ?? game?.opening ?? null;
   const liveEval = status.engine.live_eval;
   // última evaluación disponible: así la barra no parpadea mientras Stockfish calcula la jugada nueva
+  const clock = status.clock;
+  const clockPayload = (): { minutes: number; increment: number } | undefined => {
+    if (tc === "none") return undefined;
+    if (tc === "custom") return { minutes: Number(customMin.replace(",", ".")) || 0, increment: Number(customInc) || 0 };
+    const [m, i] = tc.split("+").map(Number);
+    return { minutes: m, increment: i };
+  };
+  const nameOf = (c: "white" | "black") => (game ? (c === "white" ? game.white : game.black) : c === "white" ? "Blancas" : "Negras");
+  const top = flipped ? "white" : "black", bottom = flipped ? "black" : "white";
+  const clockFace = (c: "white" | "black") =>
+    clock ? <ClockFace color={c} name={nameOf(c)} ms={clockMs(c)} active={clock.running && clock.turn === c} paused={!clock.running && playing && !clock.flagged} /> : null;
   const evalNow = liveEval ? [...(game?.moves ?? [])].reverse().find((m) => m.eval)?.eval : undefined;
 
   return (
@@ -77,11 +92,13 @@ export default function Live({ status, game, connected }: { status: Status | nul
             </div>
           </div>
           {opening && <OpeningChip opening={opening} />}
+          {clockFace(top)}
           <div className="boardwrap">
             {liveEval && <EvalBar ev={evalNow} />}
             <Board fen={fen} lastMove={last?.uci} alertSquares={alert?.squares} flipped={flipped} />
           </div>
-          {game && (
+          {clockFace(bottom)}
+          {game && !clock && (
             <div className="players">
               <span>⚪ {game.white}</span>
               <span>⚫ {game.black}</span>
@@ -106,7 +123,26 @@ export default function Live({ status, game, connected }: { status: Status | nul
                 <input placeholder="Blancas (opcional)" value={white} onChange={(e) => setWhite(e.target.value)} />
                 <input placeholder="Negras (opcional)" value={black} onChange={(e) => setBlack(e.target.value)} />
               </div>
-              <button className="primary" disabled={busy || !camOk} onClick={() => run(() => api("/api/game/start", "POST", { white, black }))}>
+              <div className="row tcrow">
+                <label className="muted small" htmlFor="tc">Reloj</label>
+                <select id="tc" value={tc} onChange={(e) => { setTc(e.target.value); localStorage.setItem("tc", e.target.value); }}>
+                  <option value="none">Sin reloj</option>
+                  <option value="1+0">1 + 0 · Bala</option><option value="3+0">3 + 0 · Blitz</option><option value="3+2">3 + 2 · Blitz</option>
+                  <option value="5+0">5 + 0 · Blitz</option><option value="5+3">5 + 3 · Blitz</option>
+                  <option value="10+0">10 + 0 · Rápida</option><option value="10+5">10 + 5 · Rápida</option>
+                  <option value="15+10">15 + 10 · Rápida</option><option value="30+0">30 + 0 · Clásica</option><option value="60+0">60 + 0 · Clásica</option>
+                  <option value="custom">Personalizado…</option>
+                </select>
+                {tc === "custom" && (
+                  <>
+                    <input className="tcnum" inputMode="decimal" value={customMin} onChange={(e) => setCustomMin(e.target.value)} aria-label="Minutos" title="Minutos por bando" />
+                    <span className="muted small">min +</span>
+                    <input className="tcnum" inputMode="numeric" value={customInc} onChange={(e) => setCustomInc(e.target.value)} aria-label="Incremento" title="Segundos de incremento por jugada" />
+                    <span className="muted small">s</span>
+                  </>
+                )}
+              </div>
+              <button className="primary" disabled={busy || !camOk} onClick={() => run(() => api("/api/game/start", "POST", { white, black, clock: clockPayload() }))}>
                 {busy ? "Calibrando…" : "Iniciar partida"}
               </button>
               <div className="row between">
@@ -139,6 +175,11 @@ export default function Live({ status, game, connected }: { status: Status | nul
                 <button onClick={() => run(() => api("/api/game/undo", "POST"))} disabled={busy || !game?.moves.length}>↶ Deshacer jugada</button>
                 <button onClick={() => run(() => api("/api/game/resync", "POST"))} disabled={busy}>⟳ Re-sincronizar</button>
               </div>
+              {clock && (
+                <button onClick={() => run(() => api("/api/game/clock", "POST", { paused: clock.running }))} disabled={busy}>
+                  {clock.running ? "Pausar reloj" : "Reanudar reloj"}
+                </button>
+              )}
               {last?.promotion_assumed && (
                 <div className="promo">
                   <span>Promoción: se asumió dama. Cambiar a:</span>

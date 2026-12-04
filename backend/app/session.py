@@ -14,6 +14,7 @@ import cv2
 import numpy as np
 
 from . import analysis
+from .clock import ChessClock, other as other_color
 from . import lens
 from . import occupancy as occ
 from . import openings
@@ -41,6 +42,7 @@ class Session:
         self.rot = 0
         self.detected_quad: np.ndarray | None = None  # detección de vista previa (modo idle)
         self.tracker: Tracker | None = None
+        self.clock: ChessClock | None = None
         self.rec: dict | None = None
         self._t0 = 0.0
         self._n_alerts = 0
@@ -175,6 +177,7 @@ class Session:
                 "warnings": self._start_warnings,
                 "engine": {"available": self.engine_ok, "live_eval": self.live_eval},
                 "lens": {"k1": cam.undistorter.k1 if cam else 0.0},
+                "clock": self.clock.snapshot(time.monotonic()) if self.clock and self.mode != "idle" else None,
             }
 
     def game(self) -> dict | None:
@@ -202,10 +205,18 @@ class Session:
             raise SessionError("La cámara no entrega imágenes.")
         return frames
 
-    def start_game(self, white: str = "", black: str = "", force: bool = False) -> dict:
+    def start_game(self, white: str = "", black: str = "", force: bool = False, clock: dict | None = None) -> dict:
         with self._lock:
             if self.mode == "playing":
                 raise SessionError("Ya hay una partida en curso. Termínala antes de empezar otra.")
+        base_s = inc_s = 0.0
+        if clock:
+            try:
+                base_s, inc_s = float(clock.get("minutes", 0)) * 60, float(clock.get("increment", 0))
+            except (TypeError, ValueError) as e:
+                raise SessionError("Control de tiempo inválido.") from e
+            if base_s < 0 or inc_s < 0 or base_s > 6 * 3600 or inc_s > 600 or (base_s == 0 and clock):
+                raise SessionError("Control de tiempo inválido: los minutos deben ser entre 0,1 y 360 y el incremento hasta 600 s.")
         frames = self._collect_frames()
 
         quads = [q for q in (v.find_board_quad(f) for f in frames) if q is not None]
@@ -261,6 +272,9 @@ class Session:
                 "moves": [],
                 "log": [],
             }
+            self.clock = ChessClock(base_s, inc_s) if base_s > 0 else None
+            if self.clock:
+                self.rec["clock"] = {"base": base_s, "inc": inc_s}
             self._t0 = time.monotonic()
             self._n_alerts = 0
             self.mode = "playing"
@@ -303,6 +317,8 @@ class Session:
         self.rec["termination"] = termination
         self.rec["ended_at"] = datetime.now().isoformat(timespec="seconds")
         self.mode = "finished"
+        if self.clock:
+            self.clock.pause(time.monotonic())
         self._log({"type": "info", "message": f"Partida terminada: {result} ({termination})."})
         self.storage.save(self.rec)
         self._push({"type": "game_ended", "game": self.game()})
@@ -393,6 +409,7 @@ class Session:
                 raise SessionError("Termina la partida en curso primero.")
             self.mode = "idle"
             self.tracker = None
+            self.clock = None
             self.rec = None
             self.quad = None
             self._start_warnings = []
@@ -424,10 +441,18 @@ class Session:
     def undo(self) -> dict:
         with self._lock:
             tr = self._need_game()
+            was_finished = self.mode == "finished"
             if not tr.undo():
                 raise SessionError("No hay jugadas para deshacer.")
             assert self.rec is not None
             removed = self.rec["moves"].pop()
+            if self.clock:  # el reloj vuelve a como estaba antes de esa jugada
+                prev = self.rec["moves"][-1].get("clock") if self.rec["moves"] else None
+                base = self.clock.base_s
+                self.clock.restore((prev or {}).get("white", base), (prev or {}).get("black", base),
+                                   "white" if tr.board.turn else "black", time.monotonic())
+                if was_finished:  # se reabre una partida terminada (p. ej. por tiempo): el reloj sigue
+                    self.clock.resume(time.monotonic())
             self.rec.pop("analysis", None)
             openings.annotate_game(self.rec)
             self.mode = "playing"
@@ -498,6 +523,12 @@ class Session:
             elif self.mode == "idle" and now - self._last_detect > 1.0:
                 self._last_detect = now
                 self.detected_quad = v.find_board_quad(frame)
+        if self.clock and self.mode == "playing":
+            flagged = self.clock.tick(now)
+            if flagged:
+                with self._lock:
+                    if self.mode == "playing" and self.rec and self.tracker:
+                        self._flag_fell(flagged)
         if now - self._last_status_t > 0.5:
             self._last_status_t = now
             st = self.status()
@@ -516,6 +547,12 @@ class Session:
             ev["t"] = round(time.monotonic() - self._t0, 1)
             self.rec["moves"].append({k: ev[k] for k in ("ply", "number", "color", "san", "san_es", "uci", "fen", "check", "t")}
                                      | {"promotion_assumed": ev.get("promotion_assumed", False)})
+            if self.clock:
+                now = time.monotonic()
+                # la jugada se hizo cuando la mano soltó la pieza, no cuando la cámara la confirmó
+                at = now if ev.get("manual") or self.tracker.stable_since is None else self.tracker.stable_since
+                self.clock.moved(ev["color"], at, now)
+                self.rec["moves"][-1]["clock"] = self.clock.times(max(at, self.clock._t))
             openings.annotate_game(self.rec)
             self.rec.pop("analysis", None)
             self._save_snapshot(f"snap_{ev['ply']}.jpg", self.tracker.last_small)
@@ -541,6 +578,31 @@ class Session:
         elif t == "game_over":
             self._finish(ev["result"], ev["reason"])
         self.storage.save(self.rec)
+
+    def _flag_fell(self, color: str) -> None:
+        """A `color` se le acabó el tiempo: pierde, salvo que el rival no pueda dar mate con su material."""
+        assert self.tracker is not None
+        opp = other_color(color)
+        board = self.tracker.board
+        name = "blancas" if color == "white" else "negras"
+        if board.has_insufficient_material(opp == "white"):
+            self._finish("1/2-1/2", "tiempo agotado, pero el rival no puede dar mate")
+        else:
+            self._finish("0-1" if color == "white" else "1-0", f"tiempo agotado de las {name}")
+        self.storage.save(self.rec)  # type: ignore[arg-type]
+
+    def pause_clock(self, paused: bool) -> dict:
+        with self._lock:
+            if self.mode != "playing" or not self.clock:
+                raise SessionError("No hay un reloj en marcha.")
+            now = time.monotonic()
+            if paused:
+                self.clock.pause(now)
+            else:
+                self.clock.resume(now)
+            self._log({"type": "info", "message": "Reloj en pausa." if paused else "Reloj reanudado."})
+            self.storage.save(self.rec)  # type: ignore[arg-type]
+            return self.clock.snapshot(now)
 
     def _log(self, entry: dict) -> dict:
         assert self.rec is not None
