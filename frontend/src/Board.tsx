@@ -1,5 +1,6 @@
 // Tablero de ajedrez en SVG a partir de un FEN. Sin dependencias externas.
-const GLYPH: Record<string, string> = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
+const SPRITES = `${import.meta.env.BASE_URL}pieces/`; // imágenes de las piezas: public/pieces/{w|b}{k|q|r|b|n|p}.svg
+
 const S = 100; // tamaño de casilla en unidades del viewBox
 const M = 26; // margen para coordenadas
 
@@ -51,23 +52,7 @@ export default function Board({ fen, lastMove, alertSquares = [], flipped = fals
       const p = grid[r]?.[c];
       if (p) {
         const white = p === p.toUpperCase();
-        pieces.push(
-          <text
-            key={`p${name}`}
-            x={x + S / 2}
-            y={y + S / 2 + 4}
-            fontSize={82} filter="url(#shadow)"
-            textAnchor="middle"
-            dominantBaseline="central"
-            fill={white ? "#ffffff" : "#141414"}
-            stroke={white ? "#1a1a1a" : "#f2f2f2"}
-            strokeWidth={white ? 3 : 1.5}
-            paintOrder="stroke"
-            fontFamily="'DejaVu Sans','Noto Sans Symbols 2','Segoe UI Symbol',sans-serif"
-          >
-            {GLYPH[p.toLowerCase()] + "︎"}
-          </text>,
-        );
+        pieces.push(<image key={`p${name}`} href={`${SPRITES}${white ? "w" : "b"}${p.toLowerCase()}.svg`} x={x - 4} y={y - 5} width={108} height={108} filter="url(#shadow)" />);
       }
     }
   }
@@ -99,7 +84,7 @@ export default function Board({ fen, lastMove, alertSquares = [], flipped = fals
         <clipPath id="clip"><rect x={M} y={0} width={8 * S} height={8 * S} rx={10} /></clipPath>
         <linearGradient id="sqL" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f1e8d2" /><stop offset="1" stopColor="#e3d5b4" /></linearGradient>
         <linearGradient id="sqD" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#7e9a8a" /><stop offset="1" stopColor="#69867a" /></linearGradient>
-        <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="4" stdDeviation="3.5" floodColor="#000" floodOpacity="0.45" /></filter>
+        <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="3" stdDeviation="2.2" floodColor="#000" floodOpacity="0.35" /></filter>
       </defs>
       <marker id="head" markerWidth="4" markerHeight="4" refX="2.2" refY="2" orient="auto"><path d="M0,0 L4,2 L0,4 z" fill="#22c55e" /></marker>
       <rect x={M - 4} y={-4} width={8 * S + 8} height={8 * S + 8} rx={10} fill="none" stroke="rgba(255,255,255,.08)" strokeWidth={2} />
