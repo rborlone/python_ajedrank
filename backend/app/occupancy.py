@@ -26,6 +26,7 @@ EMPTY, WHITE, BLACK = 0, 1, 2
 SIG = v.SIG
 CELL = v.CELL
 CROP = 0.74  # fracción central de la casilla que se analiza
+EDGE_SHIFT = 7  # px que se mete hacia dentro el recorte de las casillas del borde
 
 
 def labels_from_board(board: chess.Board) -> list[int]:
@@ -44,8 +45,17 @@ def cell_features(img: np.ndarray, i: int, dx: int = 0, dy: int = 0, gain: float
     r, c = divmod(i, 8)
     m = int(CELL * (1 - CROP) / 2)
     s = CELL - 2 * m
-    y0 = max(0, min(r * CELL + m + dy, SIG - s))
-    x0 = max(0, min(c * CELL + m + dx, SIG - s))
+    # En las casillas del borde el recorte se desplaza hacia dentro para dejar fuera el marco del tablero
+    # (línea blanca y borde rojo): si no, el modelo aprende «marco de la esquina = pieza» y una esquina
+    # vacía (p. ej. h8 tras enrocar) se ve como ocupada.
+    y0 = r * CELL + m + dy
+    x0 = c * CELL + m + dx
+    if c == 0: x0 = max(x0, c * CELL + m + EDGE_SHIFT)
+    if c == 7: x0 = min(x0, c * CELL + m - EDGE_SHIFT)
+    if r == 0: y0 = max(y0, r * CELL + m + EDGE_SHIFT)
+    if r == 7: y0 = min(y0, r * CELL + m - EDGE_SHIFT)
+    y0 = max(0, min(y0, SIG - s))
+    x0 = max(0, min(x0, SIG - s))
     patch = img[y0:y0 + s, x0:x0 + s]
     if gain != 1.0:
         patch = np.clip(patch.astype(np.float32) * gain, 0, 255).astype(np.uint8)

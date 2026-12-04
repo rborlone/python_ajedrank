@@ -22,6 +22,7 @@ function esToSan(s: string): string {
 
 export default function Live({ status, game, connected }: { status: Status | null; game: Game | null; connected: boolean }) {
   const { busy, error, run, setError } = useAsync();
+  const [lensMsg, setLensMsg] = useState<string | null>(null);
   const [white, setWhite] = useState("");
   const [black, setBlack] = useState("");
   const [result, setResult] = useState("*");
@@ -108,6 +109,28 @@ export default function Live({ status, game, connected }: { status: Status | nul
               <button className="primary" disabled={busy || !camOk} onClick={() => run(() => api("/api/game/start", "POST", { white, black }))}>
                 {busy ? "Calibrando…" : "Iniciar partida"}
               </button>
+              <div className="row between">
+                <span className="muted small">
+                  Lente: {status.lens.k1 ? `corregida (k=${status.lens.k1.toFixed(2)})` : "sin corrección"}
+                </span>
+                <span className="row">
+                  <button className="ghost" disabled={busy || !camOk || !status.board_detected}
+                          title="Con el tablero a la vista y sin manos, mide si la imagen sale curva y la corrige"
+                          onClick={() => run(() => api<{ curved: boolean; k1: number; error_before: number; error_after: number }>("/api/camera/calibrate", "POST"))
+                            .then((r) => r && setLensMsg(r.curved
+                              ? `Había curvatura: corregida. Error de los bordes ${r.error_before} → ${r.error_after} px.`
+                              : `No hay curvatura apreciable (error de los bordes ${r.error_before} px). No se corrige nada.`))}>
+                    Calibrar lente
+                  </button>
+                  {status.lens.k1 !== 0 && (
+                    <button className="ghost" disabled={busy}
+                            onClick={() => run(() => api("/api/camera/lens/reset", "POST")).then(() => setLensMsg("Corrección quitada."))}>
+                      Quitar
+                    </button>
+                  )}
+                </span>
+              </div>
+              {lensMsg && <p className="muted small">{lensMsg}</p>}
             </>
           )}
           {playing && (

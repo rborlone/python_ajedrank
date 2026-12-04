@@ -14,6 +14,7 @@ import cv2
 import numpy as np
 
 from . import analysis
+from . import lens
 from . import occupancy as occ
 from . import openings
 from . import vision as v
@@ -84,8 +85,40 @@ class Session:
             self.camera = None
         if self.camera_index is None:
             return
-        self.camera = Camera(self.camera_index)
+        self.camera = Camera(self.camera_index, k1=lens.load_k1(self._lens_file, self.camera_index))
         self.camera.start()
+
+    @property
+    def _lens_file(self):
+        return self.storage.root / "camera.json"
+
+    def calibrate_lens(self) -> dict:
+        """Mide la curvatura de la lente con el borde del tablero y, si es apreciable, la corrige."""
+        with self._lock:
+            if self.mode == "playing":
+                raise SessionError("No se puede calibrar la lente durante una partida.")
+            cam = self.camera
+        if not cam or not cam.connected:
+            raise SessionError("La cámara no está conectada.")
+        cam.set_lens(0.0)  # se mide siempre sobre la imagen sin corregir
+        try:
+            res = lens.estimate(cam.raw_frames(8))
+        except ValueError as e:
+            cam.set_lens(lens.load_k1(self._lens_file, self.camera_index))
+            raise SessionError(str(e)) from e
+        cam.set_lens(res["k1"])
+        lens.save_k1(self._lens_file, self.camera_index, res["k1"])
+        self.detected_quad = None
+        return res
+
+    def reset_lens(self) -> None:
+        with self._lock:
+            if self.mode == "playing":
+                raise SessionError("No se puede cambiar la lente durante una partida.")
+        if self.camera:
+            self.camera.set_lens(0.0)
+        lens.save_k1(self._lens_file, self.camera_index, 0.0)
+        self.detected_quad = None
 
     def set_camera(self, index: int) -> None:
         with self._lock:
@@ -141,6 +174,7 @@ class Session:
                 "moves": len(self.rec["moves"]) if self.rec else 0,
                 "warnings": self._start_warnings,
                 "engine": {"available": self.engine_ok, "live_eval": self.live_eval},
+                "lens": {"k1": cam.undistorter.k1 if cam else 0.0},
             }
 
     def game(self) -> dict | None:

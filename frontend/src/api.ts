@@ -104,6 +104,7 @@ export interface Status {
   moves: number;
   warnings: string[];
   engine: { available: boolean; live_eval: boolean };
+  lens: { k1: number };
 }
 
 export interface GameSummary {

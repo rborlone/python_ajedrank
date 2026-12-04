@@ -9,6 +9,8 @@ import time
 import cv2
 import numpy as np
 
+from .lens import Undistorter
+
 
 def list_cameras() -> list[dict]:
     """Cámaras V4L2 (solo el nodo de captura de cada dispositivo, no los de metadatos)."""
@@ -38,8 +40,10 @@ def default_camera() -> int | None:
 
 
 class Camera:
-    def __init__(self, index: int, width: int = 1920, height: int = 1080):
+    def __init__(self, index: int, width: int = 1920, height: int = 1080, k1: float = 0.0):
         self.index = index
+        self.undistorter = Undistorter(k1)
+        self._raw: np.ndarray | None = None
         self.width, self.height = width, height
         self._lock = threading.Lock()
         self._frame: np.ndarray | None = None
@@ -65,6 +69,22 @@ class Camera:
             if self._frame is None:
                 return None
             return self._frame, self._ts, self._seq
+
+    def set_lens(self, k1: float) -> None:
+        self.undistorter = Undistorter(k1)
+
+    def raw_frames(self, n: int, timeout: float = 6.0) -> list[np.ndarray]:
+        """Fotogramas sin corregir (para calibrar la lente)."""
+        out: list[np.ndarray] = []
+        last, t0 = -1, time.monotonic()
+        while len(out) < n and time.monotonic() - t0 < timeout:
+            with self._lock:
+                raw, seq = self._raw, self._seq
+            if raw is not None and seq != last:
+                out.append(raw.copy())
+                last = seq
+            time.sleep(0.12)
+        return out
 
     def _open(self) -> cv2.VideoCapture | None:
         cap = cv2.VideoCapture(self.index, cv2.CAP_V4L2)
@@ -101,8 +121,10 @@ class Camera:
                 continue
             fails = 0
             self.connected = True
+            fixed = self.undistorter.apply(frame)
             with self._lock:
-                self._frame, self._ts = frame, time.monotonic()
+                self._raw = frame
+                self._frame, self._ts = fixed, time.monotonic()
                 self._seq += 1
         if cap is not None:
             cap.release()

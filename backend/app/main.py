@@ -97,6 +97,17 @@ def post_camera(body: CameraBody):
     return {"ok": True}
 
 
+@app.post("/api/camera/calibrate")
+def calibrate_lens():
+    return _call(session.calibrate_lens)
+
+
+@app.post("/api/camera/lens/reset")
+def reset_lens():
+    _call(session.reset_lens)
+    return {"ok": True}
+
+
 @app.post("/api/engine/live")
 def live_eval(body: LiveEvalBody):
     _call(session.set_live_eval, body.enabled)
