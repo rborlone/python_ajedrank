@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from .camera import list_cameras
-from . import openings
+from . import openings, players as pl
 from .session import Session, SessionError
 from .storage import Storage, to_pgn, valid_id, valid_snap
 
@@ -23,6 +23,7 @@ DATA_DIR = Path(os.environ.get("AJEDRANK_DATA", ROOT / "data" / "games"))
 DIST = ROOT.parent / "frontend" / "dist"
 
 storage = Storage(DATA_DIR)
+player_store = pl.PlayerStore(DATA_DIR)
 _env_cam = os.environ.get("CAMERA_INDEX")
 session = Session(storage, int(_env_cam) if _env_cam not in (None, "") else None)
 
@@ -58,6 +59,9 @@ class StartBody(BaseModel):
     black: str = ""
     force: bool = False
     clock: dict | None = None  # {"minutes": 5, "increment": 2}; sin él, no hay reloj
+    white_id: str | None = None  # jugadores registrados (opcional)
+    black_id: str | None = None
+    ranked: bool = False  # solo las ranked mueven el ELO; piden dos jugadores registrados distintos
 
 
 class ClockBody(BaseModel):
@@ -121,7 +125,22 @@ def live_eval(body: LiveEvalBody):
 
 @app.post("/api/game/start")
 def start_game(body: StartBody):
-    return _call(session.start_game, body.white, body.black, body.force, body.clock)
+    white, black = body.white, body.black
+    for color, pid in (("white", body.white_id), ("black", body.black_id)):
+        if pid:
+            p = player_store.get(pid)
+            if p is None:
+                raise HTTPException(status_code=400, detail="Jugador no encontrado.")
+            if color == "white":
+                white = p["name"]
+            else:
+                black = p["name"]
+    if body.ranked:
+        if not (body.white_id and body.black_id):
+            raise HTTPException(status_code=400, detail="Una partida ranked necesita dos jugadores registrados.")
+        if body.white_id == body.black_id:
+            raise HTTPException(status_code=400, detail="Las blancas y las negras no pueden ser el mismo jugador.")
+    return _call(session.start_game, white, black, body.force, body.clock, body.white_id, body.black_id, body.ranked)
 
 
 @app.post("/api/game/end")
@@ -178,9 +197,21 @@ def _load(game_id: str) -> dict:
     return rec
 
 
+def _all_games() -> list[dict]:
+    """Resúmenes de las partidas guardadas (sin la que está en curso) para las estadísticas."""
+    return storage.list()
+
+
+def _calc(games: list[dict] | None = None) -> dict:
+    return pl.compute(player_store.list(), games if games is not None else _all_games())
+
+
 @app.get("/api/games")
 def list_games():
     games = storage.list()
+    by_game = _calc(games)["by_game"]
+    for g in games:
+        g["rating"] = by_game.get(g["id"])
     cur = session.game()
     if cur and session.mode == "playing":
         games = [g for g in games if g["id"] != cur["id"]]
@@ -188,6 +219,7 @@ def list_games():
             "id": cur["id"], "started_at": cur["started_at"], "ended_at": None, "result": "*",
             "termination": "en curso", "white": cur["white"], "black": cur["black"],
             "moves": len(cur["moves"]), "clock": cur.get("clock"), "opening": cur.get("opening"), "accuracy": None, "alerts": sum(1 for e in cur["log"] if e.get("type") == "alert"),
+            "white_id": cur.get("white_id"), "black_id": cur.get("black_id"), "ranked": bool(cur.get("ranked")),
             "live": True,
         })
     return {"games": games}
@@ -195,7 +227,60 @@ def list_games():
 
 @app.get("/api/games/{game_id}")
 def get_game(game_id: str):
-    return _load(game_id)
+    rec = _load(game_id)
+    rec["rating"] = _calc()["by_game"].get(game_id)
+    return rec
+
+
+# --------------------------------------------------------------------------- #
+# Jugadores y ELO
+# --------------------------------------------------------------------------- #
+class PlayerBody(BaseModel):
+    name: str
+
+
+def _player_call(fn, *a):
+    try:
+        return fn(*a)
+    except pl.PlayerError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+
+
+@app.get("/api/players")
+def list_players():
+    games = _all_games()
+    players = player_store.list()
+    return {"players": pl.leaderboard(players, games, pl.compute(players, games)), "start_rating": pl.START_RATING}
+
+
+@app.post("/api/players")
+def create_player(body: PlayerBody):
+    return _player_call(player_store.create, body.name)
+
+
+@app.patch("/api/players/{pid}")
+def rename_player(pid: str, body: PlayerBody):
+    return _player_call(player_store.rename, pid, body.name)
+
+
+@app.get("/api/players/{pid}")
+def get_player(pid: str):
+    games, players = _all_games(), player_store.list()
+    if not any(p["id"] == pid for p in players):
+        raise HTTPException(status_code=404, detail="Jugador no encontrado.")
+    return pl.detail(pid, players, games, pl.compute(players, games))
+
+
+@app.delete("/api/players/{pid}")
+def delete_player(pid: str):
+    games, players = _all_games(), player_store.list()
+    if pl.player_games(pid, players, games):
+        raise HTTPException(status_code=400, detail="El jugador tiene partidas: no se puede borrar.")
+    cur = session.game()
+    if cur and session.mode == "playing" and pid in (cur.get("white_id"), cur.get("black_id")):
+        raise HTTPException(status_code=400, detail="El jugador está en la partida en curso.")
+    _player_call(player_store.delete, pid)
+    return {"ok": True}
 
 
 @app.post("/api/games/{game_id}/analyze")

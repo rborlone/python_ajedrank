@@ -205,7 +205,8 @@ class Session:
             raise SessionError("La cámara no entrega imágenes.")
         return frames
 
-    def start_game(self, white: str = "", black: str = "", force: bool = False, clock: dict | None = None) -> dict:
+    def start_game(self, white: str = "", black: str = "", force: bool = False, clock: dict | None = None,
+                   white_id: str | None = None, black_id: str | None = None, ranked: bool = False) -> dict:
         with self._lock:
             if self.mode == "playing":
                 raise SessionError("Ya hay una partida en curso. Termínala antes de empezar otra.")
@@ -267,6 +268,9 @@ class Session:
                 "ended_at": None,
                 "white": white.strip() or "Blancas",
                 "black": black.strip() or "Negras",
+                "white_id": white_id,
+                "black_id": black_id,
+                "ranked": bool(ranked),
                 "result": "*",
                 "termination": None,
                 "moves": [],

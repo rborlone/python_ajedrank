@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Board from "./Board";
 import { AccuracySummary, ClockFace, EvalBar, EvalChart, LogList, MoveList, OpeningChip } from "./parts";
-import { api, CLASS_TEXT, clockLabel, fmtTime, resultText, START_FEN, type Game, type GameSummary, type LogEntry } from "./api";
+import { api, CLASS_TEXT, clockLabel, fmtDelta, fmtTime, resultText, START_FEN, type Game, type GameSummary, type LogEntry } from "./api";
 
 function fmtDate(iso: string | null): string {
   if (!iso) return "—";
@@ -45,7 +45,11 @@ function GameList({ onOpen }: { onOpen: (id: string) => void }) {
           {shown.map((g) => (
             <tr key={g.id} onClick={() => onOpen(g.id)} className="clickable">
               <td>{fmtDate(g.started_at)}</td>
-              <td>{g.white} vs {g.black}{g.clock ? <span className="muted small"> · ⏱ {clockLabel(g.clock)}</span> : null}</td>
+              <td>
+                {g.white} vs {g.black}
+                {g.ranked ? <span className="tag ranked" title={g.rating ? `ELO: ${g.white} ${fmtDelta(g.rating.white.delta)}, ${g.black} ${fmtDelta(g.rating.black.delta)}` : "Ranked"}>
+                  Ranked{g.rating ? ` ${fmtDelta(g.rating.white.delta)} / ${fmtDelta(g.rating.black.delta)}` : ""}</span> : null}
+                {g.clock ? <span className="muted small"> · ⏱ {clockLabel(g.clock)}</span> : null}</td>
               <td>{g.opening ? <><span className="eco">{g.opening.eco}</span> {g.opening.name}</> : <span className="muted">—</span>}</td>
               <td>{g.accuracy ? <span className="muted">⚪ {g.accuracy.white?.toFixed(0) ?? "—"} · ⚫ {g.accuracy.black?.toFixed(0) ?? "—"}</span> : <span className="muted">—</span>}</td>
               <td>{g.moves}</td>
@@ -176,6 +180,14 @@ function Replay({ id, onBack }: { id: string; onBack: () => void }) {
             <b>{game.white} vs {game.black}</b>
             <span>{resultText(game.result)}{game.termination ? ` · ${game.termination}` : ""}</span>
           </div>
+          {game.ranked && (
+            <p className="muted small">
+              <span className="tag ranked">Ranked</span>{" "}
+              {game.rating
+                ? <>ELO: {game.white} {game.rating.white.before} → {game.rating.white.after} ({fmtDelta(game.rating.white.delta)}) · {game.black} {game.rating.black.before} → {game.rating.black.after} ({fmtDelta(game.rating.black.delta)})</>
+                : "no cuenta para el ELO (sin resultado o jugadores sin registrar)"}
+            </p>
+          )}
           {opening && <OpeningChip opening={opening} />}
           {clockFaces?.[0]}
           <div className="boardwrap">
