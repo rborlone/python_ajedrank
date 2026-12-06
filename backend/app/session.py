@@ -41,6 +41,7 @@ class Session:
         self.quad: np.ndarray | None = None  # calibración fijada de la partida
         self.rot = 0
         self.detected_quad: np.ndarray | None = None  # detección de vista previa (modo idle)
+        self._board_cfg = self._load_board_cfg()  # {'mode': 'auto'|'manual', 'corners': [[x, y] * 4] normalizados 0..1}
         self.tracker: Tracker | None = None
         self.clock: ChessClock | None = None
         self.rec: dict | None = None
@@ -90,6 +91,98 @@ class Session:
         self.camera = Camera(self.camera_index, k1=lens.load_k1(self._lens_file, self.camera_index))
         self.camera.start()
 
+    # ------------------------------------------------------------------ #
+    # Detección del tablero: automática (borde rojo) o con las 4 esquinas marcadas a mano
+    # ------------------------------------------------------------------ #
+    @property
+    def _board_file(self):
+        return self.storage.root / "board.json"
+
+    def _load_board_cfg(self) -> dict:
+        try:
+            cfg = json.loads(self._board_file.read_text(encoding="utf-8")).get(str(self.camera_index))
+            if cfg and cfg.get("mode") == "manual" and len(cfg.get("corners", [])) == 4:
+                return {"mode": "manual", "corners": cfg["corners"]}
+            if cfg and cfg.get("mode") == "color" and len(cfg.get("color", [])) == 3:
+                return {"mode": "color", "color": [int(c) for c in cfg["color"]]}
+        except (OSError, ValueError, AttributeError):
+            pass
+        return {"mode": "auto"}
+
+    def _save_board_cfg(self) -> None:
+        try:
+            data = json.loads(self._board_file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            data = {}
+        data[str(self.camera_index)] = self._board_cfg
+        self._board_file.write_text(json.dumps(data, indent=1), encoding="utf-8")
+
+    def _find_quad(self, frame: np.ndarray) -> np.ndarray | None:
+        """Cuadrilátero del tablero en el fotograma: el marcado a mano o el detectado por el borde rojo."""
+        if self._board_cfg["mode"] == "manual":
+            h, w = frame.shape[:2]
+            pts = np.array(self._board_cfg["corners"], np.float32) * np.array([w, h], np.float32)
+            return v._order_quad(pts)
+        if self._board_cfg["mode"] == "color":
+            return v.find_board_quad(frame, self._board_cfg["color"])
+        return v.find_board_quad(frame)
+
+    def set_board_color(self, x: float, y: float) -> list[int]:
+        """Aprende el color del borde del tablero a partir de un clic (coordenadas normalizadas 0..1)."""
+        with self._lock:
+            if self.mode == "playing":
+                raise SessionError("No se puede cambiar el tablero durante una partida.")
+        got = self.camera.latest() if self.camera else None
+        if got is None:
+            raise SessionError("No hay imagen de la cámara.")
+        if not (0 <= x <= 1 and 0 <= y <= 1):
+            raise SessionError("El clic debe estar dentro de la imagen.")
+        frame = got[0]
+        h, w = frame.shape[:2]
+        color = v.sample_border_color(frame, int(x * w), int(y * h))
+        if color[1] < 70 or color[2] < 70:
+            raise SessionError("Ese punto no tiene un color vivo (parece negro, blanco, gris o muy oscuro). Haz clic sobre un borde "
+                               "de color (rojo, azul, verde, amarillo…) o, si tu tablero no lo tiene, marca las 4 esquinas.")
+        quad = v.find_board_quad(frame, color)
+        if quad is None:
+            raise SessionError("Con ese color no logro detectar el tablero. Haz clic justo sobre el borde "
+                               "(que se vea entero en la imagen) o marca las 4 esquinas a mano.")
+        q = np.asarray(quad, np.float32).reshape(-1, 1, 2)
+        side = float(np.sqrt(cv2.contourArea(q)))
+        dist = abs(cv2.pointPolygonTest(q, (float(x * w), float(y * h)), True))
+        if dist > 0.12 * side:  # el clic cae lejos del contorno detectado: no era el borde del tablero
+            raise SessionError("Ese punto no está sobre el borde del tablero. Haz clic justo sobre el borde de color.")
+        self._board_cfg = {"mode": "color", "color": color}
+        self._save_board_cfg()
+        self.detected_quad = None
+        return color
+
+    def set_board_corners(self, corners: list) -> None:
+        """Fija las 4 esquinas del área de juego (coordenadas normalizadas 0..1 sobre la imagen de la cámara)."""
+        with self._lock:
+            if self.mode == "playing":
+                raise SessionError("No se puede cambiar el tablero durante una partida.")
+        try:
+            pts = np.array(corners, np.float32).reshape(4, 2)
+        except (ValueError, TypeError) as e:
+            raise SessionError("Hacen falta exactamente 4 esquinas.") from e
+        if not np.isfinite(pts).all() or (pts < 0).any() or (pts > 1).any():
+            raise SessionError("Las esquinas deben estar dentro de la imagen.")
+        quad = v._order_quad(pts)
+        if not cv2.isContourConvex(quad.reshape(-1, 1, 2)) or cv2.contourArea(quad) < 0.04:
+            raise SessionError("Las 4 esquinas no forman un cuadrilátero válido. Márcalas alrededor del tablero.")
+        self._board_cfg = {"mode": "manual", "corners": [[round(float(x), 5), round(float(y), 5)] for x, y in quad]}
+        self._save_board_cfg()
+        self.detected_quad = None
+
+    def use_auto_board(self) -> None:
+        with self._lock:
+            if self.mode == "playing":
+                raise SessionError("No se puede cambiar el tablero durante una partida.")
+        self._board_cfg = {"mode": "auto"}
+        self._save_board_cfg()
+        self.detected_quad = None
+
     @property
     def _lens_file(self):
         return self.storage.root / "camera.json"
@@ -102,9 +195,12 @@ class Session:
             cam = self.camera
         if not cam or not cam.connected:
             raise SessionError("La cámara no está conectada.")
+        if self._board_cfg["mode"] == "manual":
+            raise SessionError("La calibración de la lente necesita detectar el borde del tablero: "
+                               "usa el modo automático o «Seleccionar el borde».")
         cam.set_lens(0.0)  # se mide siempre sobre la imagen sin corregir
         try:
-            res = lens.estimate(cam.raw_frames(8))
+            res = lens.estimate(cam.raw_frames(8), self._board_cfg.get("color"))
         except ValueError as e:
             cam.set_lens(lens.load_k1(self._lens_file, self.camera_index))
             raise SessionError(str(e)) from e
@@ -128,6 +224,7 @@ class Session:
                 raise SessionError("No se puede cambiar la cámara durante una partida.")
             self.camera_index = index
             self.detected_quad = None
+            self._board_cfg = self._load_board_cfg()
             self._open_camera()
 
     # ------------------------------------------------------------------ #
@@ -177,6 +274,7 @@ class Session:
                 "warnings": self._start_warnings,
                 "engine": {"available": self.engine_ok, "live_eval": self.live_eval},
                 "lens": {"k1": cam.undistorter.k1 if cam else 0.0},
+                "board": dict(self._board_cfg),
                 "clock": self.clock.snapshot(time.monotonic()) if self.clock and self.mode != "idle" else None,
             }
 
@@ -219,9 +317,10 @@ class Session:
                 raise SessionError("Control de tiempo inválido: los minutos deben ser entre 0,1 y 360 y el incremento hasta 600 s.")
         frames = self._collect_frames()
 
-        quads = [q for q in (v.find_board_quad(f) for f in frames) if q is not None]
+        quads = [q for q in (self._find_quad(f) for f in frames) if q is not None]
         if len(quads) < 8:
-            raise SessionError("No detecto el tablero. Debe verse completo, con su borde rojo, y con buena luz.")
+            raise SessionError("No detecto el tablero. Debe verse completo, con su borde rojo, y con buena luz. "
+                               "Si tu tablero no tiene borde rojo, usa «Configurar tablero» (clic sobre el borde o marcar las 4 esquinas).")
         stack = np.stack(quads)
         med = np.median(stack, axis=0).astype(np.float32)
         if float(np.linalg.norm(stack - med, axis=2).max()) > 15:
@@ -522,7 +621,7 @@ class Session:
                         self._maybe_check_drift(now)
             elif self.mode == "idle" and now - self._last_detect > 1.0:
                 self._last_detect = now
-                self.detected_quad = v.find_board_quad(frame)
+                self.detected_quad = self._find_quad(frame)
         if self.clock and self.mode == "playing":
             flagged = self.clock.tick(now)
             if flagged:
@@ -627,7 +726,7 @@ class Session:
             frames = self._collect_frames(n=7, timeout=4.0)
         except SessionError:
             return False
-        quads = [q for q in (v.find_board_quad(f) for f in frames) if q is not None]
+        quads = [q for q in (self._find_quad(f) for f in frames) if q is not None]
         if len(quads) < 5 or self.quad is None or self.tracker is None:
             return False
         new = v.calibrate(frames, quads)
@@ -672,6 +771,9 @@ class Session:
         return data
 
     def _render_preview(self, frame: np.ndarray, view: str) -> np.ndarray:
+        if view == "clean":  # sin cuadrícula dibujada: para marcar las esquinas del tablero a mano
+            h, w = frame.shape[:2]
+            return cv2.resize(frame, (1280, int(round(1280 * h / w))), interpolation=cv2.INTER_AREA)
         quad = self.quad if self.mode == "playing" else self.detected_quad
         locked = self.mode == "playing"
         diff = self.tracker.last_diff if self.tracker else None

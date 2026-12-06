@@ -13,7 +13,9 @@ Partida con reloj que terminó por bandera (las blancas se quedaron sin tiempo) 
 
 ## Qué hace
 
-- **Detección automática del tablero** por su borde rojo, y orientación automática (las blancas quedan abajo).
+- **Detección del tablero**, sin calibrar a mano: automática con borde rojo, o con el botón **Configurar tablero** para
+  cualquier otro (clic sobre un borde de color, o marcar las 4 esquinas). Orientación automática (las blancas quedan abajo).
+- **Corrección del gran angular**: el botón «Calibrar lente» mide si la imagen sale curva y la corrige.
 - **Seguimiento en directo**: detecta cada jugada, sabe a quién le toca y avisa de turno incorrecto,
   movimientos imposibles, jaque no resuelto o captura de pieza propia. La alerta se limpia sola al corregir.
 - **Reconocimiento de aperturas** (código ECO y nombre en español) con la base pública de Lichess.
@@ -36,7 +38,8 @@ los píxeles, rozar o torcer una pieza no cuenta como moverla.
 
 - Linux con cámara USB compatible con V4L2 (una cámara solo puede usarla un programa a la vez: cierra el navegador u otras apps que la tengan abierta).
 - Python 3.11+ y Node 20+ con npm.
-- Un tablero con borde de color rojo, visto desde arriba y completo en la imagen.
+- Un tablero visto desde arriba y completo en la imagen. Con borde rojo se detecta solo; con un borde de otro color,
+  haz clic sobre él en **Configurar tablero**; sin borde (o negro/blanco), marca sus 4 esquinas ahí mismo.
 - **Opcional**: [Stockfish](https://stockfishchess.org) para el análisis de partidas. Debe estar en el `PATH`
   (Fedora: `sudo dnf install stockfish` · Debian/Ubuntu: `sudo apt install stockfish`). Sin él, todo funciona salvo el análisis.
 
