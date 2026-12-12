@@ -14,16 +14,23 @@ Partida con reloj que terminó por bandera (las blancas se quedaron sin tiempo) 
 
 ![Panel de la cámara con el tablero detectado](docs/screenshots/camara-tablero.jpg)
 
-Sin cámara: partida contra la CPU (con clic o arrastrando), explorador de aperturas y entrenamiento de tácticas.
+Rediseño tipo app: menú lateral con las secciones (Jugar, Aprender, Mis partidas) y un **Inicio** con tu resumen,
+el puzzle del día, partidas recientes, lecciones, ranking y novedades.
 
-![Partida contra la CPU](docs/screenshots/vs-cpu.jpg)
-
-![Explorador de aperturas](docs/screenshots/aperturas.jpg)
+![Inicio](docs/screenshots/inicio.jpg)
 
 ![Entrenamiento de tácticas](docs/screenshots/tacticas.jpg)
 
+![Explorador de aperturas](docs/screenshots/aperturas.jpg)
+
+En el celular el menú pasa a una barra inferior (Inicio, Jugar, Tácticas, Partidas y Menú):
+
+![Versión para celular](docs/screenshots/movil.jpg)
+
 ## Qué hace
 
+- **Diseño tipo app y responsive**: menú lateral en el computador y barra inferior en el celular; la web se puede
+  abrir desde el teléfono (en la misma red, con `--host 0.0.0.0`; ojo: expone también la cámara y el historial).
 - **Detección automática del tablero** por su borde rojo, y orientación automática (las blancas quedan abajo).
 - **Seguimiento en directo**: detecta cada jugada, sabe a quién le toca y avisa de turno incorrecto,
   movimientos imposibles, jaque no resuelto o captura de pieza propia. La alerta se limpia sola al corregir.
@@ -112,7 +119,7 @@ Al terminar la partida se analiza con Stockfish (si está instalado); en **Histo
 
 La primera partida usa solo la posición inicial para entrenar; el reconocimiento mejora a medida que juegas más.
 
-**Sin cámara**: en **Vs CPU** elige nivel, color y jugador y pulsa **Empezar partida**. En **Estudio** elige la sección;
+**Sin cámara**: en **Vs CPU** elige nivel, color y jugador y pulsa **Empezar partida**. En **Aprender** elige la sección;
 si te registras en «Jugadores» puedes elegir «Estudiando como» para que el puntaje de tácticas y el avance de las
 lecciones se guarden a tu nombre (como invitado también se guardan, juntos).
 
