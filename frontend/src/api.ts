@@ -99,7 +99,7 @@ export interface Game {
   black_id?: string | null;
   ranked?: boolean;
   rating?: GameRating | null;
-  vs?: "human" | "cpu"; // contra quién: otra persona (tablero físico) o la CPU
+  vs?: VsKind; // tablero físico, CPU, mismo PC u online
   cpu?: { level: number; name: string; elo: number } | null;
   human?: Color; // en partidas vs CPU, el color de la persona
 }
@@ -132,6 +132,8 @@ export interface Status {
   clock: ClockState | null;
 }
 
+export type VsKind = "human" | "cpu" | "local" | "online";
+
 export interface GameSummary {
   id: string;
   started_at: string;
@@ -149,7 +151,7 @@ export interface GameSummary {
   black_id?: string | null;
   ranked?: boolean;
   rating?: GameRating | null;
-  vs?: "human" | "cpu";
+  vs?: VsKind;
   cpu?: { level: number; name: string; elo: number } | null;
   live?: boolean;
 }
@@ -205,7 +207,7 @@ export async function api<T = unknown>(path: string, method = "GET", body?: unkn
 }
 
 /** Estado en vivo vía WebSocket, con reconexión automática. */
-export function useLive(onAlert: (entry: LogEntry) => void) {
+export function useLive(onAlert: (entry: LogEntry) => void, enabled = true) {
   const [status, setStatus] = useState<Status | null>(null);
   const [game, setGame] = useState<Game | null>(null);
   const [connected, setConnected] = useState(false);
@@ -213,6 +215,7 @@ export function useLive(onAlert: (entry: LogEntry) => void) {
   alertCb.current = onAlert;
 
   useEffect(() => {
+    if (!enabled) return;
     let ws: WebSocket | null = null;
     let timer: number | undefined;
     let closed = false;
@@ -290,7 +293,7 @@ export function useLive(onAlert: (entry: LogEntry) => void) {
       window.clearTimeout(timer);
       ws?.close();
     };
-  }, []);
+  }, [enabled]);
 
   return { status, game, connected };
 }
@@ -368,4 +371,44 @@ export function clockLabel(c: ClockConfig | null | undefined): string {
 /** "+16" / "−8" / "0" para un cambio de ELO. */
 export function fmtDelta(d: number): string {
   return d > 0 ? `+${d}` : d < 0 ? `−${Math.abs(d)}` : "±0";
+}
+
+// ---- Partidas contra otra persona (mismo PC / online) ----
+export interface MatchMove { ply: number; color: Color; uci: string; san_es: string; clock?: Record<Color, number> }
+export interface MatchState {
+  id: string; code: string; mode: "local" | "online"; status: "open" | "active" | "over" | "cancelled";
+  you: Color | "both" | null; role: string | null;
+  players: Record<Color, { name: string; player_id: string | null } | null>;
+  host_color: Color; ranked: boolean; public: boolean; to: string | null;
+  clock: { white_ms: number; black_ms: number; running: boolean; turn: Color; base_s: number; inc_s: number; flagged: Color | null } | null;
+  clock_cfg: [number, number] | null;
+  fen: string; moves: MatchMove[]; turn: Color; legal: Record<string, string[]>; check: boolean; last_uci: string | null;
+  over: boolean; result: string; termination: string | null; draw_offer: Color | null; can_abort: boolean;
+  series: { best_of: number; game: number; score: { host: number; guest: number }; over: boolean; host: string; guest: string | null };
+  next_id: string | null; version: number;
+}
+export interface LobbyEntry {
+  id: string; code: string; mode: string; status: string; host: string; host_id: string | null; host_color: Color; guest: string | null;
+  ranked: boolean; clock: [number, number] | null; best_of: number; to: string | null;
+}
+export interface Lobby {
+  open: LobbyEntry[]; mine: LobbyEntry[]; incoming: LobbyEntry[]; active: LobbyEntry[]; me: string | null;
+  players: { key: string; name: string; player_id: string | null; registered: boolean }[];
+}
+
+/** Fichas (tokens) de las partidas en las que participa este navegador. */
+export const vsTokens = {
+  get(id: string): string | null { try { return JSON.parse(localStorage.getItem("vsTokens") || "{}")[id] ?? null; } catch { return null; } },
+  set(id: string, token: string) {
+    let all: Record<string, string> = {};
+    try { all = JSON.parse(localStorage.getItem("vsTokens") || "{}"); } catch { /* vacío */ }
+    all[id] = token;
+    const keys = Object.keys(all);
+    for (const k of keys.slice(0, Math.max(0, keys.length - 40))) delete all[k];
+    localStorage.setItem("vsTokens", JSON.stringify(all));
+  },
+};
+
+export function clockText(c: [number, number] | null | undefined): string {
+  return c ? `${Math.round(c[0] / 60 * 10) / 10}+${Math.round(c[1])}` : "sin reloj";
 }

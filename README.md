@@ -19,6 +19,8 @@ el puzzle del día, partidas recientes, lecciones, ranking y novedades.
 
 ![Inicio](docs/screenshots/inicio.jpg)
 
+![Contra otra persona](docs/screenshots/versus.jpg)
+
 ![Entrenamiento de tácticas](docs/screenshots/tacticas.jpg)
 
 ![Explorador de aperturas](docs/screenshots/aperturas.jpg)
@@ -50,6 +52,10 @@ En el celular el menú pasa a una barra inferior (Inicio, Jugar, Tácticas, Part
   (Stockfish no baja de ~1320 ELO); del nivel Club en adelante se usa la fuerza limitada real del motor. Las partidas
   se guardan en el historial marcadas como «Vs CPU» (nunca mueven el ELO), se pueden retomar tras reiniciar el
   servidor y se analizan solas al terminar. El historial distingue «Humano» y «Vs CPU» y se puede filtrar.
+- **Contra otra persona** (sin cámara): en el **mismo PC** o **por internet**. Se desafía con un enlace, un código de
+  6 letras o desde el **lobby** (partidas abiertas y jugadores en línea). Con reloj, tablas, abandono y **matches** al
+  mejor de 3 o 5 (los colores se alternan). Las partidas se guardan en el historial («Mismo PC» / «Online»), se analizan
+  y pueden ser **ranked** (mueven el ELO) cuando los dos son jugadores registrados.
 - **Estudio** (sin cámara; el análisis y las explicaciones necesitan Stockfish):
   - **Tácticas**: 7.610 puzzles de Lichess (los más jugados de cada nivel, de 400 a 2800) con puntaje Elo propio por
     jugador, rachas y 43 temas en español (mate en 1, horquilla, clavada…). El puzzle se adapta a tu puntaje.
@@ -123,6 +129,29 @@ La primera partida usa solo la posición inicial para entrenar; el reconocimient
 si te registras en «Jugadores» puedes elegir «Estudiando como» para que el puntaje de tácticas y el avance de las
 lecciones se guarden a tu nombre (como invitado también se guardan, juntos).
 
+## Jugar con otra persona por internet
+
+El otro jugador no necesita instalar nada: entra desde el navegador. Para que llegue hasta tu PC hace falta un túnel
+(por ejemplo [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/) o ngrok):
+
+```bash
+cloudflared tunnel --url http://localhost:8000     # te da una dirección https://….trycloudflare.com
+```
+
+1. En **Contra otra persona → Online**, pega esa dirección en el aviso amarillo (así los enlaces salen con la dirección pública).
+2. Crea el desafío y comparte el **enlace** o el **código**. También puedes abrirlo en el **lobby**, o desafiar a quien esté en línea.
+3. Tu rival abre el enlace, escribe su nombre y acepta. Se juega en tiempo real (WebSocket), con reloj en el servidor.
+
+**Seguridad.** Quien entra desde fuera de tu equipo (por el túnel o por la red) solo puede usar las partidas online: la cámara, el
+historial, los jugadores, el estudio, las partidas contra la CPU y el borrado devuelven 403. Se reconoce por las cabeceras del
+túnel o porque no entra por `localhost`. Cada jugador tiene una ficha secreta que solo conoce su navegador; el código y el
+enlace son la «llave» de la partida. Los visitantes juegan como invitados; **jugar como un jugador registrado** (y por tanto
+*ranked*) solo es posible desde tu equipo o por invitación directa a ese jugador (el enlace es la invitación). Cierra el túnel
+cuando termines.
+
+Límites: las partidas online en curso viven en la memoria del servidor (si lo reinicias se pierden las que no habían terminado);
+las terminadas quedan en el historial. No hay cuentas ni contraseñas: no compartas el enlace con quien no quieras que juegue.
+
 ## Datos de estudio
 
 Los datos están en `backend/app/data/` (≈1 MB) y se regeneran con los scripts de `backend/tools/` (usa el venv):
@@ -140,7 +169,7 @@ corrige en el script correspondiente y se regenera.
 
 ## Pruebas
 
-`backend/tests/test_players.py` prueba jugadores y ELO sin necesitar cámara ni datos. `backend/tests/` contiene además pruebas sintéticas (`run_synth.py`) y una validación con partidas reales
+`backend/tests/test_players.py` prueba jugadores y ELO y `backend/tests/test_versus.py` las partidas contra otra persona (reloj, tablas, matches, ranked), ambos sin necesitar cámara ni datos. `backend/tests/` contiene además pruebas sintéticas (`run_synth.py`) y una validación con partidas reales
 (`real_replay.py`). Ambas necesitan datos propios que no se incluyen por privacidad: una captura de la posición
 inicial en `backend/samples/inicio2.jpg` y partidas guardadas en `backend/data/games/`.
 

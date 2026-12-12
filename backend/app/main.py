@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, PlainTextResponse, Response, StreamingResponse
@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from .camera import list_cameras
-from . import cpu as cpu_mod, openings, players as pl, study
+from . import cpu as cpu_mod, openings, players as pl, study, versus as vs_mod
 from .session import Session, SessionError
 from .storage import Storage, to_pgn, valid_id, valid_snap
 
@@ -32,13 +32,67 @@ session = Session(storage, int(_env_cam) if _env_cam not in (None, "") else None
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     await run_in_threadpool(session.start)
+    ticker = asyncio.create_task(_vs_ticker())
     yield
+    ticker.cancel()
     await run_in_threadpool(session.stop)
     await run_in_threadpool(cpu_mod.close_engine)
     await run_in_threadpool(study.close_engine)
 
 
 app = FastAPI(title="Ajedrank", lifespan=lifespan)
+
+
+# --------------------------------------------------------------------------- #
+# Seguridad para el modo online: quien entra desde fuera de este equipo (por un túnel o por la red) solo
+# puede usar las partidas online; la cámara, el historial, los jugadores y el borrado quedan bloqueados.
+# --------------------------------------------------------------------------- #
+_LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "[::1]"}
+_PROXY_HEADERS = {b"x-forwarded-for", b"x-forwarded-host", b"forwarded", b"cf-connecting-ip", b"cf-ray", b"x-real-ip"}
+_REMOTE_OPEN = ("/api/online",)
+_REMOTE_BLOCKED = ("/api", "/ws", "/video", "/docs", "/redoc", "/openapi.json")
+
+
+def _hostname(h: str) -> str:
+    h = h.strip().lower()
+    if h.startswith("["):  # IPv6 literal
+        return h[: h.find("]") + 1] if "]" in h else h
+    return h.split(":")[0]
+
+
+def scope_is_remote(scope) -> bool:
+    headers = {k.lower(): v for k, v in scope.get("headers", [])}
+    if any(h in headers for h in _PROXY_HEADERS):
+        return True
+    host = _hostname(headers.get(b"host", b"").decode("latin-1"))
+    if host and host not in _LOCAL_HOSTS:
+        return True
+    client = scope.get("client")
+    return bool(client) and client[0] not in ("127.0.0.1", "::1", "localhost", "testclient")
+
+
+class RemoteGuard:
+    """Middleware ASGI (cubre HTTP y WebSocket): a los visitantes remotos solo les deja `/api/online` y la web."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] in ("http", "websocket") and scope_is_remote(scope):
+            path = scope.get("path", "")
+            if ".." in path or (path.startswith(_REMOTE_BLOCKED) and not path.startswith(_REMOTE_OPEN)):
+                if scope["type"] == "websocket":
+                    await receive()
+                    await send({"type": "websocket.close", "code": 1008})
+                else:
+                    body = b'{"detail":"Acceso no permitido desde fuera de este equipo."}'
+                    await send({"type": "http.response.start", "status": 403, "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]})
+                    await send({"type": "http.response.body", "body": body})
+                return
+        await self.app(scope, receive, send)
+
+
+app.add_middleware(RemoteGuard)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
@@ -614,6 +668,266 @@ def cpu_resign(gid: str):
             raise cpu_mod.CpuError("La partida ya terminó.")
         g.resigned = True
     return _cpu(gid, f)
+
+
+# --------------------------------------------------------------------------- #
+# Jugar contra otra persona: en el mismo PC o por internet (enlace, código y lobby)
+# --------------------------------------------------------------------------- #
+versus = vs_mod.VersusManager(storage)
+
+
+def _ip(request: Request) -> str:
+    h = request.headers
+    return (h.get("cf-connecting-ip") or (h.get("x-forwarded-for") or "").split(",")[0].strip()
+            or (request.client.host if request.client else "?"))
+
+
+def _remote(request: Request) -> bool:
+    return scope_is_remote(request.scope)
+
+
+def _vs_persist(m: vs_mod.Match) -> None:
+    """Guarda la partida (y la analiza al terminar). Se llama con el candado de la partida tomado."""
+    if versus.save(m):
+        try:
+            session.analyze(m.id)
+        except SessionError:
+            pass
+
+
+def _vs_sync(m: vs_mod.Match) -> None:
+    with m.lock:
+        was = m.status
+        m.tick()
+        if m.status != was:
+            m.touch()
+        _vs_persist(m)
+
+
+async def _vs_ticker() -> None:
+    """Cierra por tiempo agotado las partidas en las que nadie está mirando."""
+    while True:
+        await asyncio.sleep(5)
+        for m in list(versus.matches.values()):
+            if m.status == "active" and m.clock:
+                await run_in_threadpool(_vs_sync, m)
+
+
+def _vs_err(e: Exception) -> HTTPException:
+    return HTTPException(status_code=400, detail=str(e))
+
+
+def _identity(request: Request, name: str, player_id: str | None, allow_player: str | None = None) -> tuple[str, str | None]:
+    """Nombre y jugador registrado de quien actúa. Quien entra desde fuera solo puede ser invitado,
+    salvo que el anfitrión lo haya invitado expresamente como ese jugador (`allow_player`)."""
+    if player_id:
+        p = player_store.get(player_id)
+        if not p:
+            raise HTTPException(status_code=400, detail="Jugador no encontrado.")
+        if _remote(request) and player_id != allow_player:
+            raise HTTPException(status_code=403, detail="Los jugadores registrados solo pueden jugar desde el equipo del anfitrión, o por invitación directa.")
+        return p["name"], p["id"]
+    return name, None
+
+
+class VsNewBody(BaseModel):
+    mode: str = "online"  # "online" | "local"
+    name: str = ""
+    player_id: str | None = None
+    color: str = "random"
+    clock: dict | None = None
+    ranked: bool = False
+    public: bool = False
+    to: str | None = None  # clave de presencia del jugador desafiado («p:<id>» o «g:<nombre>»)
+    best_of: int = 1
+    opponent_name: str = ""  # modo local: el jugador de negras
+    opponent_id: str | None = None
+
+
+class VsJoinBody(BaseModel):
+    name: str = ""
+    player_id: str | None = None
+
+
+class VsMoveBody(BaseModel):
+    token: str = ""
+    uci: str = ""
+
+
+class VsActBody(BaseModel):
+    token: str = ""
+    color: str | None = None  # modo local: de qué bando
+    action: str | None = None  # tablas: offer | accept | decline
+
+
+class PresenceBody(BaseModel):
+    name: str = ""
+    player_id: str | None = None
+
+
+def _vs(mid: str, token: str | None, fn=None):
+    try:
+        m = versus.get(mid)
+        with m.lock:
+            if fn:
+                fn(m)
+                m.touch()
+            _vs_persist(m)
+            return m.state(token)
+    except vs_mod.VersusError as e:
+        raise _vs_err(e) from e
+
+
+@app.get("/api/online/whoami")
+def online_whoami(request: Request):
+    return {"remote": _remote(request)}
+
+
+@app.get("/api/online/players")
+def online_players(request: Request):
+    """Jugadores registrados para elegir (solo desde este equipo)."""
+    if _remote(request):
+        return {"players": []}
+    return {"players": [{"id": p["id"], "name": p["name"]} for p in player_store.list()]}
+
+
+@app.post("/api/online/presence")
+def online_presence(body: PresenceBody, request: Request):
+    pid = None if _remote(request) else body.player_id
+    if pid and not player_store.get(pid):
+        pid = None
+    return {"key": versus.beat(body.name, pid)}
+
+
+@app.get("/api/online/lobby")
+def online_lobby(request: Request, name: str = "", player_id: str | None = None):
+    pid = None if _remote(request) else (player_id if player_id and player_store.get(player_id) else None)
+    key = versus.beat(name, pid)
+    return {**versus.lobby(key), "me": key}
+
+
+@app.post("/api/online/new")
+def online_new(body: VsNewBody, request: Request):
+    remote = _remote(request)
+    if body.mode == "local" and remote:
+        raise HTTPException(status_code=403, detail="El modo «mismo PC» solo está disponible en el equipo del anfitrión.")
+    try:
+        versus.rate_limit("new:" + _ip(request), 20)
+        invited = body.to[2:] if (body.to or "").startswith("p:") else None
+        # quien crea un desafío desde fuera es siempre invitado
+        name, pid = _identity(request, body.name, body.player_id)
+        if body.mode == "local":
+            oname, oid = _identity(request, body.opponent_name, body.opponent_id)
+            m, token = versus.new(mode="local", name=name or "Blancas", player_id=pid, clock=body.clock, ranked=body.ranked,
+                                  best_of=body.best_of, opponent_name=oname or "Negras", opponent_id=oid)
+        else:
+            if invited and not player_store.get(invited):
+                raise vs_mod.VersusError("El jugador desafiado no existe.")
+            m, token = versus.new(mode="online", name=name or "Invitado", player_id=pid, color=body.color, clock=body.clock,
+                                  ranked=body.ranked, public=body.public, to_key=body.to, best_of=body.best_of)
+        return {"token": token, "state": m.state(token)}
+    except vs_mod.VersusError as e:
+        raise _vs_err(e) from e
+
+
+@app.get("/api/online/code/{code}")
+def online_code(code: str, request: Request):
+    try:
+        versus.rate_limit("code:" + _ip(request), 40)
+        return versus.by_code(code).public_info()
+    except vs_mod.VersusError as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+
+
+@app.get("/api/online/{mid}")
+def online_state(mid: str, token: str = ""):
+    return _vs(mid, token or None)
+
+
+@app.post("/api/online/{mid}/join")
+def online_join(mid: str, body: VsJoinBody, request: Request):
+    try:
+        versus.rate_limit("join:" + _ip(request), 30)
+        m = versus.get(mid)
+        allow = m.to_key[2:] if (m.to_key or "").startswith("p:") else None
+        name, pid = _identity(request, body.name, body.player_id, allow_player=allow)
+        m, token = versus.join(mid, name or "Invitado", pid)
+        return {"token": token, "state": m.state(token)}
+    except vs_mod.VersusError as e:
+        raise _vs_err(e) from e
+
+
+@app.post("/api/online/{mid}/move")
+def online_move(mid: str, body: VsMoveBody):
+    return _vs(mid, body.token, lambda m: m.play(body.token, body.uci))
+
+
+@app.post("/api/online/{mid}/resign")
+def online_resign(mid: str, body: VsActBody):
+    return _vs(mid, body.token, lambda m: m.resign(body.token, body.color))
+
+
+@app.post("/api/online/{mid}/draw")
+def online_draw(mid: str, body: VsActBody):
+    def f(m: vs_mod.Match):
+        if body.action == "accept":
+            m.answer_draw(body.token, True, body.color)
+        elif body.action == "decline":
+            m.answer_draw(body.token, False, body.color)
+        else:
+            m.offer_draw(body.token, body.color)
+    return _vs(mid, body.token, f)
+
+
+@app.post("/api/online/{mid}/abort")
+def online_abort(mid: str, body: VsActBody):
+    return _vs(mid, body.token, lambda m: m.abort(body.token))
+
+
+@app.post("/api/online/{mid}/cancel")
+def online_cancel(mid: str, body: VsActBody):
+    return _vs(mid, body.token, lambda m: versus.cancel(mid, body.token))
+
+
+@app.post("/api/online/{mid}/next")
+def online_next(mid: str, body: VsActBody):
+    try:
+        n = versus.next_game(mid, body.token)
+        return n.state(body.token)
+    except vs_mod.VersusError as e:
+        raise _vs_err(e) from e
+
+
+@app.websocket("/api/online/ws/{mid}")
+async def online_ws(sock: WebSocket, mid: str, token: str = ""):
+    """Empuja el estado de la partida cuando cambia (y cada pocos segundos, para resincronizar el reloj)."""
+    await sock.accept()
+    try:
+        m = versus.get(mid)
+    except vs_mod.VersusError as e:
+        await sock.send_json({"error": str(e)})
+        await sock.close()
+        return
+
+    async def reader():
+        while True:
+            await sock.receive_text()
+
+    rtask = asyncio.create_task(reader())
+    last, sent_at = -1, 0.0
+    try:
+        while True:
+            await run_in_threadpool(_vs_sync, m)
+            if m.version != last or asyncio.get_running_loop().time() - sent_at > 5:
+                await sock.send_json(m.state(token or None))
+                last, sent_at = m.version, asyncio.get_running_loop().time()
+            done, _ = await asyncio.wait({rtask}, timeout=0.4)
+            if rtask in done:
+                break
+    except (WebSocketDisconnect, RuntimeError):
+        pass
+    finally:
+        rtask.cancel()
 
 
 if DIST.exists():

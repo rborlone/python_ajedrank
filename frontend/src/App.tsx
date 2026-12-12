@@ -6,6 +6,7 @@ import Icon from "./icons";
 import Live from "./Live";
 import Players from "./Players";
 import Study from "./Study";
+import Versus from "./Versus";
 import { PAGES, STUDY_PAGES, type PageKey } from "./pages";
 import { api, useLive, type LogEntry, type PlayerRow } from "./api";
 
@@ -33,13 +34,18 @@ function useBeep(enabled: boolean) {
 }
 
 const KEYS = PAGES.map((p) => p.key);
-const fromHash = (): PageKey => {
-  const k = location.hash.replace(/^#\//, "") as PageKey;
-  return KEYS.includes(k) ? k : "inicio";
+const parseHash = (): { key: PageKey; sub: string } => {
+  const [k, ...rest] = location.hash.replace(/^#\//, "").split("/");
+  return { key: KEYS.includes(k as PageKey) ? (k as PageKey) : "inicio", sub: rest.join("/") };
 };
+const fromHash = (): PageKey => parseHash().key;
+const goHash = (h: string) => { if (location.hash !== h) location.hash = h; };
 
 export default function App() {
   const [page, setPage] = useState<PageKey>(fromHash);
+  const [sub, setSub] = useState(() => parseHash().sub);
+  const [remote, setRemote] = useState<boolean | null>(null); // ¿entra desde fuera de este equipo (túnel o red)?
+  const [incoming, setIncoming] = useState(0);
   const [drawer, setDrawer] = useState(false);
   const [playerId, setPlayerId] = useState<string | null>(null); // perfil abierto en «Jugadores»
   const [openId, setOpenId] = useState<string | null>(null); // partida abierta en «Historial»
@@ -56,16 +62,18 @@ export default function App() {
   };
   const beep = useBeep(sound);
   const onAlert = useCallback((e: LogEntry) => { if (e.severity !== "info") beep(); }, [beep]);
-  const { status, game, connected } = useLive(onAlert);
+  const { status, game, connected } = useLive(onAlert, remote === false); // quien entra desde fuera no ve la cámara
 
   useEffect(() => {
-    const h = () => { setPage(fromHash()); setDrawer(false); window.scrollTo(0, 0); };
+    const h = () => { const r = parseHash(); setPage(r.key); setSub(r.sub); setDrawer(false); window.scrollTo(0, 0); };
     window.addEventListener("hashchange", h);
     return () => window.removeEventListener("hashchange", h);
   }, []);
+  useEffect(() => { api<{ remote: boolean }>("/api/online/whoami").then((r) => setRemote(r.remote)).catch(() => setRemote(false)); }, []);
   const loadRoster = useCallback(() => {
+    if (remote !== false) return;
     api<{ players: PlayerRow[] }>("/api/players").then((r) => setRoster(r.players)).catch(() => undefined);
-  }, []);
+  }, [remote]);
   useEffect(loadRoster, [loadRoster, page]);
   const who = roster.some((p) => p.id === me) ? me : "";
 
@@ -77,7 +85,21 @@ export default function App() {
     if (location.hash !== `#/${k}`) location.hash = `#/${k}`; else window.scrollTo(0, 0);
   };
   const openGame = (id: string) => { setOpenId(id); location.hash = "#/partidas"; };
+  const meRow = roster.find((p) => p.id === who) ?? null;
   const analyze = (fen: string) => { setAnalysisFen(fen); location.hash = "#/analisis"; };
+
+  // desafíos que te hacen: se consulta el lobby cada 6 s (también sirve para aparecer «en línea»)
+  const prevIncoming = useRef(0);
+  useEffect(() => {
+    if (remote !== false || !who) { setIncoming(0); return; }
+    const name = roster.find((p) => p.id === who)?.name ?? "";
+    const tick = () => api<{ incoming: unknown[] }>(`/api/online/lobby?name=${encodeURIComponent(name)}&player_id=${who}`)
+      .then((r) => setIncoming(r.incoming.length)).catch(() => undefined);
+    void tick();
+    const t = window.setInterval(tick, 6000);
+    return () => clearInterval(t);
+  }, [remote, who, roster]);
+  useEffect(() => { if (incoming > prevIncoming.current) beep(); prevIncoming.current = incoming; }, [incoming, beep]);
 
   const alert = status?.tracker?.alert;
   const info = PAGES.find((p) => p.key === page)!;
@@ -94,9 +116,26 @@ export default function App() {
         <Icon name={p.icon} />
         <span>{p.label}</span>
         {k === "camara" && playing && <span className="livedot" title="Partida en curso" />}
+        {k === "versus" && incoming > 0 && <span className="badge" title="Te han desafiado">{incoming}</span>}
       </button>
     );
   };
+
+  if (remote === null) return <p className="muted" style={{ padding: 24 }}>Cargando…</p>;
+  if (remote) {
+    // Visitante desde fuera de este equipo (por el túnel): solo puede jugar partidas online.
+    return (
+      <div className="content remoteshell">
+        <header className="topbar" style={{ display: "flex" }}>
+          <button className="brand small" onClick={() => goHash("#/versus")}><img className="logo" src={`${import.meta.env.BASE_URL}pieces/wn.svg`} alt="" /><span>Ajedrank</span></button>
+        </header>
+        <main>
+          <div className="pagehead"><h2>Jugar online</h2><p>Acepta un desafío con un código o enlace, o abre una partida en el lobby.</p></div>
+          <Versus remote me={null} players={[]} sub={page === "versus" ? sub : ""} go={goHash} />
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="shell">
@@ -112,7 +151,7 @@ export default function App() {
           </div>
         ))}
         <div className="sidefoot">
-          <label className="who">
+          <label className="whoami">
             <span className="navtitle">Jugador</span>
             <select value={who} onChange={(e) => { setMe(e.target.value); localStorage.setItem("studyPlayer", e.target.value); }} aria-label="Jugador activo">
               <option value="">Invitado</option>
@@ -147,6 +186,7 @@ export default function App() {
           {page === "inicio" ? <Dashboard player={who} players={roster} status={status} go={go} openGame={openGame} />
             : page === "camara" ? <Live status={status} game={game} connected={connected} />
             : page === "cpu" ? <Cpu />
+            : page === "versus" ? <Versus remote={false} me={meRow} players={roster} sub={sub} go={goHash} onOpenGame={openGame} />
             : page === "partidas" ? <History openId={openId} setOpenId={setOpenId} />
             : page === "jugadores" ? <Players openId={playerId} setOpenId={setPlayerId} onOpenGame={openGame} />
             : (STUDY_PAGES as readonly string[]).includes(page) ? <Study page={page} player={who} fen={analysisFen} onAnalyze={analyze} />

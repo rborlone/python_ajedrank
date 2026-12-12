@@ -219,7 +219,7 @@ textarea { width: 100%; background: var(--inp); border: 1px solid var(--line); b
 .icon { flex: none; }
 .livedot { margin-left: auto; width: 8px; height: 8px; border-radius: 50%; background: var(--err); animation: pulse 1.6s infinite; color: var(--err); }
 .sidefoot { margin-top: auto; display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
-.who { display: flex; flex-direction: column; gap: 4px; } .who select { width: 100%; }
+.whoami { display: flex; flex-direction: column; gap: 4px; } .whoami select { width: 100%; }
 .iconbtn { padding: 7px; display: inline-flex; line-height: 0; }
 .content { min-width: 0; padding: 22px 28px 48px; max-width: 1280px; width: 100%; margin: 0 auto; }
 .topbar { display: none; }
@@ -276,3 +276,31 @@ ol.rank li.me { box-shadow: inset 3px 0 0 var(--accent); } .rank .pos { width: 2
 }
 @media (max-width: 480px) { .kpi { padding: 10px 12px; } .kpi-v { font-size: 20px; } .kpi-ico { display: none; } }
 @media (max-width: 860px) { .content table { display: block; max-width: 100%; overflow-x: auto; } body { overflow-x: hidden; } }
+
+/* ===== Contra otra persona ===== */
+.vsgrid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.vscol { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.vsgrid h4 { margin: 14px 0 6px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.card input:not([type=checkbox]) { background: var(--inp); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; width: 100%; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--muted); margin-right: 6px; } .dot.white { background: #fff; } .dot.black { background: #222; }
+.lobbylist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.lobbyrow { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 10px; background: rgb(var(--ov) / .05); flex-wrap: wrap; }
+.presence { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); margin-right: 6px; }
+.notice { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; background: rgba(251,191,36,.1); border: 1px solid rgba(251,191,36,.3); font-size: 13.5px; }
+.notice code { display: block; padding: 6px 10px; border-radius: 8px; background: var(--inp); font-size: 12.5px; overflow-x: auto; }
+.facts { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.codebig { font-size: 40px; font-weight: 700; letter-spacing: .25em; text-align: center; padding: 12px; border-radius: 14px; background: var(--inp); font-variant-numeric: tabular-nums; user-select: all; }
+.waiting { max-width: 640px; margin: 0 auto; }
+.match { display: grid; grid-template-columns: minmax(0, 640px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.pstrip { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-radius: 10px; background: rgb(var(--ov) / .05); }
+.seriesbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 10px; background: rgb(var(--ov) / .06); font-weight: 600; }
+.movelist { max-height: 340px; overflow-y: auto; display: flex; flex-direction: column; }
+.mrow { display: grid; grid-template-columns: 34px 1fr 1fr; padding: 3px 8px; border-radius: 6px; } .mrow:nth-child(odd) { background: rgb(var(--ov) / .04); }
+.offer, .overbox { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; background: rgba(96,165,250,.12); border: 1px solid rgba(96,165,250,.3); }
+.overbox { background: rgba(74,222,128,.1); border-color: rgba(74,222,128,.3); }
+.badge { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; background: var(--err); color: #fff; font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+.tag.net { background: rgba(96,165,250,.18); color: var(--accent2); margin-left: 8px; }
+.remoteshell .topbar { margin: 0 0 12px; position: static; border-radius: 12px; }
+@media (max-width: 960px) { .vsgrid, .match { grid-template-columns: 1fr; } }
+@media (max-width: 480px) { .grid2 { grid-template-columns: 1fr; } .codebig { font-size: 30px; } }
