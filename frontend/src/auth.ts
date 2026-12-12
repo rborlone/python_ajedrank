@@ -24,7 +24,13 @@ export function useAuth() {
     await api("/auth/dev", "POST", { email, name });
     await reload();
   }, [reload]);
-  const logout = useCallback(async () => { await api("/auth/logout", "POST"); setUser(null); }, []);
+  /** Cierra la sesión y lleva a la pantalla de login (al volver a entrar se va al inicio). */
+  const logout = useCallback(async () => {
+    await api("/auth/logout", "POST");
+    setUser(null);
+    sessionStorage.setItem("returnTo", "/");
+    location.hash = "#/login";
+  }, []);
   return { user, auth, ready, reload, login, devLogin, logout, setUser };
 }
 
