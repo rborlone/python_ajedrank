@@ -1,12 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Board from "./Board";
 import { AccuracySummary, ClockFace, EvalBar, EvalChart, LogList, MoveList, OpeningChip } from "./parts";
-import { api, CLASS_TEXT, clockLabel, fmtDelta, fmtTime, resultText, START_FEN, type Game, type GameSummary, type LogEntry } from "./api";
+import { api, CLASS_TEXT, clockLabel, fmtDelta, fmtTime, resultText, START_FEN, type Game, type GameSummary, type LogEntry, type VsKind } from "./api";
 
 function fmtDate(iso: string | null): string {
   if (!iso) return "—";
   return new Date(iso).toLocaleString("es-CL", { dateStyle: "medium", timeStyle: "short" });
 }
+
+const KIND_LABEL: Record<string, string> = { human: "Cámara", cpu: "Vs CPU", local: "Mismo PC", online: "Online" };
+const KIND_TITLE: Record<string, string> = {
+  human: "Partida entre personas, con tablero físico", cpu: "Partida contra la CPU",
+  local: "Partida entre dos personas en el mismo PC", online: "Partida online contra otra persona",
+};
 
 export default function History({ openId, setOpenId }: { openId: string | null; setOpenId: (id: string | null) => void }) {
   return openId ? <Replay id={openId} onBack={() => setOpenId(null)} /> : <GameList onOpen={setOpenId} />;
@@ -16,7 +22,7 @@ function GameList({ onOpen }: { onOpen: (id: string) => void }) {
   const [games, setGames] = useState<GameSummary[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
-  const [kind, setKind] = useState<"" | "human" | "cpu">("");
+  const [kind, setKind] = useState<"" | VsKind>("");
   const load = useCallback(() => {
     api<{ games: GameSummary[] }>("/api/games").then((r) => setGames(r.games)).catch((e) => setErr(String(e.message ?? e)));
   }, []);
@@ -29,15 +35,20 @@ function GameList({ onOpen }: { onOpen: (id: string) => void }) {
   const byKind = kind ? games.filter((g) => (g.vs ?? "human") === kind) : games;
   const shown = filter ? byKind.filter((g) => g.opening?.name === filter) : byKind;
   const nCpu = games.filter((g) => g.vs === "cpu").length;
+  const nLocal = games.filter((g) => g.vs === "local").length;
+  const nOnline = games.filter((g) => g.vs === "online").length;
+  const nHuman = games.length - nCpu - nLocal - nOnline;
   return (
     <div className="card">
-      {nCpu > 0 && (
+      {(nCpu + nLocal + nOnline > 0) && (
         <div className="row">
           <label className="muted small" htmlFor="kf">Tipo</label>
-          <select id="kf" value={kind} onChange={(e) => setKind(e.target.value as "" | "human" | "cpu")}>
+          <select id="kf" value={kind} onChange={(e) => setKind(e.target.value as "" | VsKind)}>
             <option value="">Todas ({games.length})</option>
-            <option value="human">Humano vs humano ({games.length - nCpu})</option>
+            <option value="human">Con cámara ({nHuman})</option>
             <option value="cpu">Vs CPU ({nCpu})</option>
+            <option value="local">Mismo PC ({nLocal})</option>
+            <option value="online">Online ({nOnline})</option>
           </select>
         </div>
       )}
@@ -60,8 +71,8 @@ function GameList({ onOpen }: { onOpen: (id: string) => void }) {
               <td>{fmtDate(g.started_at)}</td>
               <td>
                 {g.white} vs {g.black}
-                <span className={`tag ${g.vs === "cpu" ? "cpu" : "hum"}`} title={g.vs === "cpu" ? "Partida contra la CPU" : "Partida entre personas, con tablero físico"}>
-                  {g.vs === "cpu" ? "Vs CPU" : "Humano"}</span>
+                <span className={`tag ${g.vs === "cpu" ? "cpu" : g.vs === "online" || g.vs === "local" ? "net" : "hum"}`} title={KIND_TITLE[g.vs ?? "human"]}>
+                  {KIND_LABEL[g.vs ?? "human"]}</span>
                 {g.ranked ? <span className="tag ranked" title={g.rating ? `ELO: ${g.white} ${fmtDelta(g.rating.white.delta)}, ${g.black} ${fmtDelta(g.rating.black.delta)}` : "Ranked"}>
                   Ranked{g.rating ? ` ${fmtDelta(g.rating.white.delta)} / ${fmtDelta(g.rating.black.delta)}` : ""}</span> : null}
                 {g.clock ? <span className="muted small"> · ⏱ {clockLabel(g.clock)}</span> : null}</td>
@@ -69,7 +80,7 @@ function GameList({ onOpen }: { onOpen: (id: string) => void }) {
               <td>{g.accuracy ? <span className="muted">⚪ {g.accuracy.white?.toFixed(0) ?? "—"} · ⚫ {g.accuracy.black?.toFixed(0) ?? "—"}</span> : <span className="muted">—</span>}</td>
               <td>{g.moves}</td>
               <td>{g.live ? <span className="tag">En curso</span> : resultText(g.result)}</td>
-              <td>{g.vs === "cpu" ? <span className="muted">—</span> : g.alerts ? <span className="tag danger">{g.alerts}</span> : "0"}</td>
+              <td>{(g.vs ?? "human") !== "human" ? <span className="muted">—</span> : g.alerts ? <span className="tag danger">{g.alerts}</span> : "0"}</td>
               <td>
                 {!g.live && (
                   <button
@@ -261,7 +272,7 @@ function Replay({ id, onBack }: { id: string; onBack: () => void }) {
         {alertsHere.map((a, i) => (
           <div key={i} className={`banner ${a.severity}`}><strong>Alerta en esta posición</strong><span>{a.message}</span></div>
         ))}
-        {game.vs !== "cpu" && <div className="card">
+        {(game.vs ?? "human") === "human" && <div className="card">
           <div className="row between">
             <h3>Lo que vio la cámara</h3>
             {snap && <button className="ghost" onClick={() => setSnap(null)}>Ver la jugada</button>}
@@ -276,7 +287,7 @@ function Replay({ id, onBack }: { id: string; onBack: () => void }) {
           <h3>Jugadas</h3>
           <MoveList moves={game.moves} selected={ply || undefined} onSelect={go} analysis={analysis} />
         </div>
-        {game.vs !== "cpu" && <div className="card logcard">
+        {(game.vs ?? "human") === "human" && <div className="card logcard">
           <h3>Registro</h3>
           <LogList log={game.log} onSelect={select} />
         </div>}

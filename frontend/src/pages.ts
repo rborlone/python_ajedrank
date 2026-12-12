@@ -1,6 +1,6 @@
 import type { IconName } from "./icons";
 
-export type PageKey = "inicio" | "camara" | "cpu" | "tacticas" | "aperturas" | "clasicas" | "lecciones" | "analisis" | "partidas" | "jugadores";
+export type PageKey = "inicio" | "camara" | "cpu" | "versus" | "tacticas" | "aperturas" | "clasicas" | "lecciones" | "analisis" | "partidas" | "jugadores";
 
 export interface PageInfo { key: PageKey; label: string; icon: IconName; group: string; title: string; desc: string }
 
@@ -8,6 +8,7 @@ export const PAGES: PageInfo[] = [
   { key: "inicio", label: "Inicio", icon: "home", group: "", title: "Inicio", desc: "" },
   { key: "camara", label: "Partida con cámara", icon: "camera", group: "Jugar", title: "Partida con cámara", desc: "Juega en un tablero físico: la cámara detecta cada jugada y la valida." },
   { key: "cpu", label: "Contra la CPU", icon: "bot", group: "Jugar", title: "Contra la CPU", desc: "Juega en pantalla contra Stockfish, desde principiante hasta máximo." },
+  { key: "versus", label: "Contra otra persona", icon: "swords", group: "Jugar", title: "Contra otra persona", desc: "Juega con alguien en este mismo PC o por internet: desafía por enlace, código o desde el lobby." },
   { key: "tacticas", label: "Tácticas", icon: "target", group: "Aprender", title: "Tácticas", desc: "Resuelve puzzles de mate, horquillas y clavadas. Tu puntaje sube cuando aciertas." },
   { key: "aperturas", label: "Aperturas", icon: "book", group: "Aprender", title: "Aperturas", desc: "Explora la teoría, aprende las ideas de cada apertura y practica las líneas." },
   { key: "clasicas", label: "Partidas clásicas", icon: "trophy", group: "Aprender", title: "Partidas clásicas", desc: "Repasa partidas famosas jugada a jugada, con comentarios y evaluación." },
@@ -21,6 +22,7 @@ export const STUDY_PAGES = ["tacticas", "aperturas", "clasicas", "lecciones", "a
 
 /** Novedades de Ajedrank (fechas de los commits). */
 export const NEWS: { date: string; title: string; text: string }[] = [
+  { date: "2026-12-12", title: "Juega contra otra persona", text: "En el mismo PC o por internet: desafía con un enlace, un código o desde el lobby, con reloj y matches de varias partidas." },
   { date: "2026-12-11", title: "Nuevo diseño con menú lateral", text: "Inicio con tu resumen, menú a la izquierda y barra inferior en el celular." },
   { date: "2026-12-11", title: "Aperturas: explorador, repertorio y entrenador", text: "Recorre el árbol de teoría, aprende 14 aperturas con sus trampas y practica las líneas." },
   { date: "2026-12-11", title: "Estudio: tácticas, clásicas y lecciones", text: "7.610 puzzles, 9 partidas clásicas comentadas, 13 lecciones y un tablero que explica tus jugadas." },

@@ -111,7 +111,7 @@ class Storage:
 def to_pgn(rec: dict) -> str:
     game = chess.pgn.Game()
     game.headers["Event"] = "Ajedrank"
-    game.headers["Site"] = "Ajedrank (web)" if rec.get("vs") == "cpu" else "Tablero físico"
+    game.headers["Site"] = "Ajedrank (web)" if rec.get("vs") in ("cpu", "local", "online") else "Tablero físico"
     if rec.get("vs") == "cpu":  # cabeceras estándar PGN: quién es el programa
         game.headers["BlackType" if rec["human"] == "white" else "WhiteType"] = "program"
         game.headers["WhiteType" if rec["human"] == "white" else "BlackType"] = "human"
