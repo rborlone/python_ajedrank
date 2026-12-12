@@ -136,6 +136,7 @@ export default function App() {
             <button className={page === "perfil" ? "on" : "ghost"} onClick={() => goHash("#/perfil")}>
               {auth.user ? <><Avatar user={auth.user} size={20} /> {auth.user.username}</> : "Iniciar sesión"}
             </button>
+            {auth.user && <button className="ghost" onClick={() => void auth.logout()}>Cerrar sesión</button>}
           </span>
         </header>
         <main>
@@ -168,14 +169,27 @@ export default function App() {
           </div>
         ))}
         <div className="sidefoot">
-          {auth.user ? <span className="muted small">Jugando como <b>{auth.user.username}</b></span> : (
-            <label className="whoami">
-              <span className="navtitle">Jugador</span>
-              <select value={who} onChange={(e) => { setMe(e.target.value); localStorage.setItem("studyPlayer", e.target.value); }} aria-label="Jugador activo">
-                <option value="">Invitado</option>
-                {roster.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </select>
-            </label>
+          {auth.user ? (
+            <div className="acct">
+              <button className="acctuser" onClick={() => go("perfil")} title="Ver mi perfil">
+                <Avatar user={auth.user} size={32} />
+                <span><b>{auth.user.username}</b><small>Jugando con tu cuenta</small></span>
+              </button>
+              <button className="logoutbtn" onClick={() => void auth.logout()}><Icon name="logout" size={16} /> Cerrar sesión</button>
+            </div>
+          ) : (
+            <div className="acct">
+              {(auth.auth.google || auth.auth.dev) && (
+                <button className="primary loginbtn" onClick={() => (auth.auth.google ? auth.login() : go("perfil"))}><Icon name="user" size={18} /> Iniciar sesión</button>
+              )}
+              <label className="whoami">
+                <span className="navtitle">Jugador</span>
+                <select value={who} onChange={(e) => { setMe(e.target.value); localStorage.setItem("studyPlayer", e.target.value); }} aria-label="Jugador activo">
+                  <option value="">Invitado</option>
+                  {roster.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+              </label>
+            </div>
           )}
           <div className="row between">
             <span className={`conn ${connected ? "up" : "down"}`}>{connected ? "conectado" : "sin conexión"}</span>
@@ -196,7 +210,10 @@ export default function App() {
         <header className="topbar">
           <button className="ghost iconbtn" onClick={() => setDrawer(true)} aria-label="Abrir menú"><Icon name="menu" /></button>
           <button className="brand small" onClick={() => go("inicio")}><img className="logo" src={`${import.meta.env.BASE_URL}pieces/wn.svg`} alt="" /><span>Ajedrank</span></button>
-          <span className={`conn ${connected ? "up" : "down"}`}>{connected ? "conectado" : "sin conexión"}</span>
+          {auth.user
+            ? <button className="ghost iconbtn" onClick={() => go("perfil")} aria-label="Mi perfil"><Avatar user={auth.user} size={28} /></button>
+            : (auth.auth.google || auth.auth.dev) ? <button className="primary" onClick={() => (auth.auth.google ? auth.login() : go("perfil"))}>Entrar</button>
+            : <span className={`conn ${connected ? "up" : "down"}`}>{connected ? "conectado" : "sin conexión"}</span>}
         </header>
         <main>
           {page !== "inicio" && (

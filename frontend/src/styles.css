@@ -317,3 +317,10 @@ ol.rank li.me { box-shadow: inset 3px 0 0 var(--accent); } .rank .pos { width: 2
 .ok { color: var(--ok); font-weight: 600; } .danger-zone { border-color: rgba(251,113,133,.35); }
 .remoteshell .topbar .row button { padding: 6px 12px; display: inline-flex; align-items: center; gap: 6px; } .remoteshell .topbar .row button.on { background: var(--card2); }
 .notice { align-items: flex-start; } p.notice { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 0 12px; }
+
+/* ===== Cuenta en el menú ===== */
+.acct { display: flex; flex-direction: column; gap: 8px; }
+.acctuser { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px 10px; border-radius: 12px; background: rgb(var(--ov) / .05); border: 1px solid var(--line); }
+.acctuser span { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; } .acctuser b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .acctuser small { color: var(--muted); font-size: 11.5px; }
+.logoutbtn, .loginbtn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; }
+.logoutbtn { background: transparent; color: var(--muted); } .logoutbtn:hover:not(:disabled) { color: var(--err); border-color: rgba(251,113,133,.5); }
