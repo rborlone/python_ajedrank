@@ -333,3 +333,28 @@ ol.rank li.me { box-shadow: inset 3px 0 0 var(--accent); } .rank .pos { width: 2
 .loginbrand { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 24px; font-weight: 700; } .loginbrand .logo { width: 36px; height: 36px; }
 .loginbrand span { background: var(--grad-text); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .logincard.flat { display: flex; flex-direction: column; gap: 12px; text-align: left; } .logincard.flat .gbtn { align-self: stretch; justify-content: center; padding: 12px; font-size: 16px; }
+
+/* ===== Selector de idioma ===== */
+.langswitch { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+.langswitch button { background: transparent; border: 0; border-radius: 0; padding: 4px 10px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.langswitch button.on { background: var(--grad); color: #06241a; }
+.loginbox .langswitch { align-self: center; }
+
+/* ===== Barra de herramientas (conexión, sonido, tema, idioma) ===== */
+.toolbar { display: flex; align-items: center; gap: 6px; }
+.deskbar { display: flex; justify-content: flex-end; position: sticky; top: 0; z-index: 15; padding: 8px 0; margin-bottom: 4px; pointer-events: none; } .deskbar > * { pointer-events: auto; }
+@media (max-width: 860px) {
+  .deskbar { display: none; }
+  .topbar .brand.small span { display: none; }
+}
+
+/* ===== Menú de la cuenta (celular y tablet) ===== */
+.acctwrap { position: relative; }
+.acctbtn { position: relative; padding: 4px; } .statusdot { position: absolute; right: 0; bottom: 0; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--bg2); }
+.statusdot.up { background: var(--ok); } .statusdot.down { background: var(--err); }
+.acctscrim { position: fixed; inset: 0; z-index: 30; }
+.acctmenu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 31; width: min(300px, calc(100vw - 28px)); display: flex; flex-direction: column; gap: 6px; padding: 10px;
+  background: var(--bg2); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 12px 40px rgba(0,0,0,.5); }
+.acctrow { display: flex; align-items: center; gap: 10px; justify-content: space-between; padding: 8px 10px; border-radius: 10px; background: transparent; border: 0; text-align: left; width: 100%; }
+button.acctrow { justify-content: flex-start; } button.acctrow:hover { background: rgb(var(--ov) / .06); }
+@media (min-width: 861px) { .acctwrap { display: none; } }

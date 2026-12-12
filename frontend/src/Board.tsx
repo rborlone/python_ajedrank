@@ -1,5 +1,6 @@
 // Tablero de ajedrez en SVG a partir de un FEN. Sin dependencias externas.
 import { useRef, useState } from "react";
+import { t } from "./i18n";
 const SPRITES = `${import.meta.env.BASE_URL}pieces/`; // imágenes de las piezas: public/pieces/{w|b}{k|q|r|b|n|p}.svg
 
 const S = 100; // tamaño de casilla en unidades del viewBox
@@ -147,7 +148,7 @@ export default function Board({ fen, lastMove, alertSquares = [], flipped = fals
     );
   }
   return (
-    <svg ref={svgRef} viewBox={`0 0 ${M + 8 * S} ${8 * S + 28}`} className="board" role="img" aria-label="Tablero de ajedrez">
+    <svg ref={svgRef} viewBox={`0 0 ${M + 8 * S} ${8 * S + 28}`} className="board" role="img" aria-label={t("Tablero de ajedrez")}>
       <defs>
         <clipPath id="clip"><rect x={M} y={0} width={8 * S} height={8 * S} rx={10} /></clipPath>
         <linearGradient id="sqL" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f1e8d2" /><stop offset="1" stopColor="#e3d5b4" /></linearGradient>
