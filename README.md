@@ -23,6 +23,15 @@ Partida con reloj que terminó por bandera (las blancas se quedaron sin tiempo) 
 - **Reloj de ajedrez**: ritmo base + incremento (de 1+0 a 60+0 o personalizado), que cambia de turno solo al
   detectar cada jugada. La partida termina por tiempo agotado y se puede pausar el reloj. Los tiempos de cada jugada
   se guardan y salen en el PGN.
+- **Jugadores, ELO y ranked**: lista de jugadores (pestaña «Jugadores») con clasificación, victorias/tablas/derrotas,
+  racha y precisión media; cada perfil muestra la evolución del ELO, enfrentamientos directos y aperturas. Las partidas
+  marcadas como **ranked** (entre dos jugadores registrados) mueven el ELO (inicio 1200, K=32, K=16 desde 2000); las
+  demás son amistosas y solo cuentan en las estadísticas. El ELO no se guarda: se recalcula desde las partidas.
+- **Vs CPU** (sin cámara): juega en pantalla contra Stockfish con 7 niveles (de ~800 a máximo), clic o arrastrando.
+  Las partidas se guardan en el historial marcadas como «Vs CPU» (nunca mueven el ELO) y se analizan al terminar.
+- **Estudio**: tácticas (7.610 puzzles de Lichess con puntaje propio, temas y rachas), aperturas (explorador del
+  árbol de teoría, repertorio de 14 aperturas con trampas y entrenador de líneas), 9 partidas clásicas comentadas,
+  13 lecciones para aprender ajedrez y un tablero de análisis que explica por qué una jugada es buena o mala.
 - **Historial**: cada partida se guarda con una captura de cámara por jugada; se puede repetir paso a paso y exportar a PGN.
 
 ## Cómo funciona la visión
@@ -74,7 +83,7 @@ Para desarrollar el frontend con recarga en caliente: `npm run dev` en `frontend
 ## Uso
 
 1. Coloca las piezas en la posición inicial y retira las manos del tablero.
-2. Elige el **Reloj** (o «Sin reloj») y pulsa **Iniciar partida**. La primera calibración tarda unos segundos.
+2. Elige los jugadores (o déjalos como invitados) y, si quieres que puntúe, marca **Partida ranked**. Elige el **Reloj** (o «Sin reloj») y pulsa **Iniciar partida**. La primera calibración tarda unos segundos.
 3. Juega. Si una jugada se detecta mal, puedes **deshacer**, **indicarla a mano** o **re-sincronizar**.
 
 Al terminar la partida se analiza con Stockfish (si está instalado); en **Historial** puedes repetirla jugada a jugada con la evaluación.
@@ -83,11 +92,14 @@ La primera partida usa solo la posición inicial para entrenar; el reconocimient
 
 ## Pruebas
 
-`backend/tests/` contiene pruebas sintéticas (`run_synth.py`) y una validación con partidas reales
+`backend/tests/test_players.py` prueba jugadores y ELO sin necesitar cámara ni datos. `backend/tests/` contiene además pruebas sintéticas (`run_synth.py`) y una validación con partidas reales
 (`real_replay.py`). Ambas necesitan datos propios que no se incluyen por privacidad: una captura de la posición
 inicial en `backend/samples/inicio2.jpg` y partidas guardadas en `backend/data/games/`.
 
 ## Créditos
 
 - Base de aperturas: [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (dominio público, CC0).
-- Reglas y notación: [python-chess](https://github.com/niklasf/python-chess).
+- Puzzles: [base de puzzles de Lichess](https://database.lichess.org/#puzzles) (CC0); muestra generada con
+  `backend/tools/build_puzzles.py`. Partidas clásicas y lecciones: `backend/tools/make_classics.py`, `make_lessons.py`
+  y `make_repertoire.py` generan y validan los datos de `backend/app/data/`.
+- Reglas y notación: [python-chess](https://github.com/niklasf/python-chess) y [chess.js](https://github.com/jhlywa/chess.js) en la web.

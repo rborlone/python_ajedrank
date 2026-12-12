@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Board from "./Board";
 import { AccuracySummary, ClockFace, EvalBar, EvalChart, LogList, MoveList, OpeningChip } from "./parts";
-import { api, CLASS_TEXT, clockLabel, fmtTime, resultText, START_FEN, type Game, type GameSummary, type LogEntry } from "./api";
+import { api, CLASS_TEXT, clockLabel, fmtDelta, fmtTime, resultText, START_FEN, type Game, type GameSummary, type LogEntry } from "./api";
 
 function fmtDate(iso: string | null): string {
   if (!iso) return "—";
@@ -16,6 +16,7 @@ function GameList({ onOpen }: { onOpen: (id: string) => void }) {
   const [games, setGames] = useState<GameSummary[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
+  const [kind, setKind] = useState<"" | "human" | "cpu">("");
   const load = useCallback(() => {
     api<{ games: GameSummary[] }>("/api/games").then((r) => setGames(r.games)).catch((e) => setErr(String(e.message ?? e)));
   }, []);
@@ -25,9 +26,21 @@ function GameList({ onOpen }: { onOpen: (id: string) => void }) {
   if (!games) return <p className="muted">Cargando…</p>;
   if (!games.length) return <div className="card"><p className="muted">Todavía no hay partidas guardadas. Inicia una desde «En vivo».</p></div>;
   const names = [...new Set(games.map((g) => g.opening?.name).filter((n): n is string => !!n))].sort();
-  const shown = filter ? games.filter((g) => g.opening?.name === filter) : games;
+  const byKind = kind ? games.filter((g) => (g.vs ?? "human") === kind) : games;
+  const shown = filter ? byKind.filter((g) => g.opening?.name === filter) : byKind;
+  const nCpu = games.filter((g) => g.vs === "cpu").length;
   return (
     <div className="card">
+      {nCpu > 0 && (
+        <div className="row">
+          <label className="muted small" htmlFor="kf">Tipo</label>
+          <select id="kf" value={kind} onChange={(e) => setKind(e.target.value as "" | "human" | "cpu")}>
+            <option value="">Todas ({games.length})</option>
+            <option value="human">Humano vs humano ({games.length - nCpu})</option>
+            <option value="cpu">Vs CPU ({nCpu})</option>
+          </select>
+        </div>
+      )}
       {names.length > 0 && (
         <div className="row">
           <label className="muted small" htmlFor="opf">Apertura</label>
@@ -45,12 +58,18 @@ function GameList({ onOpen }: { onOpen: (id: string) => void }) {
           {shown.map((g) => (
             <tr key={g.id} onClick={() => onOpen(g.id)} className="clickable">
               <td>{fmtDate(g.started_at)}</td>
-              <td>{g.white} vs {g.black}{g.clock ? <span className="muted small"> · ⏱ {clockLabel(g.clock)}</span> : null}</td>
+              <td>
+                {g.white} vs {g.black}
+                <span className={`tag ${g.vs === "cpu" ? "cpu" : "hum"}`} title={g.vs === "cpu" ? "Partida contra la CPU" : "Partida entre personas, con tablero físico"}>
+                  {g.vs === "cpu" ? "Vs CPU" : "Humano"}</span>
+                {g.ranked ? <span className="tag ranked" title={g.rating ? `ELO: ${g.white} ${fmtDelta(g.rating.white.delta)}, ${g.black} ${fmtDelta(g.rating.black.delta)}` : "Ranked"}>
+                  Ranked{g.rating ? ` ${fmtDelta(g.rating.white.delta)} / ${fmtDelta(g.rating.black.delta)}` : ""}</span> : null}
+                {g.clock ? <span className="muted small"> · ⏱ {clockLabel(g.clock)}</span> : null}</td>
               <td>{g.opening ? <><span className="eco">{g.opening.eco}</span> {g.opening.name}</> : <span className="muted">—</span>}</td>
               <td>{g.accuracy ? <span className="muted">⚪ {g.accuracy.white?.toFixed(0) ?? "—"} · ⚫ {g.accuracy.black?.toFixed(0) ?? "—"}</span> : <span className="muted">—</span>}</td>
               <td>{g.moves}</td>
               <td>{g.live ? <span className="tag">En curso</span> : resultText(g.result)}</td>
-              <td>{g.alerts ? <span className="tag danger">{g.alerts}</span> : "0"}</td>
+              <td>{g.vs === "cpu" ? <span className="muted">—</span> : g.alerts ? <span className="tag danger">{g.alerts}</span> : "0"}</td>
               <td>
                 {!g.live && (
                   <button
@@ -176,6 +195,14 @@ function Replay({ id, onBack }: { id: string; onBack: () => void }) {
             <b>{game.white} vs {game.black}</b>
             <span>{resultText(game.result)}{game.termination ? ` · ${game.termination}` : ""}</span>
           </div>
+          {game.ranked && (
+            <p className="muted small">
+              <span className="tag ranked">Ranked</span>{" "}
+              {game.rating
+                ? <>ELO: {game.white} {game.rating.white.before} → {game.rating.white.after} ({fmtDelta(game.rating.white.delta)}) · {game.black} {game.rating.black.before} → {game.rating.black.after} ({fmtDelta(game.rating.black.delta)})</>
+                : "no cuenta para el ELO (sin resultado o jugadores sin registrar)"}
+            </p>
+          )}
           {opening && <OpeningChip opening={opening} />}
           {clockFaces?.[0]}
           <div className="boardwrap">
@@ -234,7 +261,7 @@ function Replay({ id, onBack }: { id: string; onBack: () => void }) {
         {alertsHere.map((a, i) => (
           <div key={i} className={`banner ${a.severity}`}><strong>Alerta en esta posición</strong><span>{a.message}</span></div>
         ))}
-        <div className="card">
+        {game.vs !== "cpu" && <div className="card">
           <div className="row between">
             <h3>Lo que vio la cámara</h3>
             {snap && <button className="ghost" onClick={() => setSnap(null)}>Ver la jugada</button>}
@@ -242,17 +269,17 @@ function Replay({ id, onBack }: { id: string; onBack: () => void }) {
           <img key={shownSnap} className="snap" src={`/api/games/${game.id}/snap/${shownSnap}`} alt="Captura de la cámara"
                onError={(e) => ((e.target as HTMLImageElement).style.visibility = "hidden")}
                onLoad={(e) => ((e.target as HTMLImageElement).style.visibility = "visible")} />
-        </div>
+        </div>}
       </section>
       <section className="right">
         <div className="card">
           <h3>Jugadas</h3>
           <MoveList moves={game.moves} selected={ply || undefined} onSelect={go} analysis={analysis} />
         </div>
-        <div className="card logcard">
+        {game.vs !== "cpu" && <div className="card logcard">
           <h3>Registro</h3>
           <LogList log={game.log} onSelect={select} />
-        </div>
+        </div>}
       </section>
     </div>
   );

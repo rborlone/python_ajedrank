@@ -79,6 +79,9 @@ export interface ClockState {
 
 export interface ClockConfig { base: number; inc: number }
 
+export interface RatingChange { id: string; before: number; after: number; delta: number }
+export interface GameRating { white: RatingChange; black: RatingChange }
+
 export interface Game {
   id: string;
   started_at: string;
@@ -92,6 +95,13 @@ export interface Game {
   opening?: Opening | null;
   analysis?: Analysis;
   clock?: ClockConfig;
+  white_id?: string | null;
+  black_id?: string | null;
+  ranked?: boolean;
+  rating?: GameRating | null;
+  vs?: "human" | "cpu"; // contra quién: otra persona (tablero físico) o la CPU
+  cpu?: { level: number; name: string; elo: number } | null;
+  human?: Color; // en partidas vs CPU, el color de la persona
 }
 
 export interface ActiveAlert {
@@ -135,7 +145,42 @@ export interface GameSummary {
   opening?: Opening | null;
   accuracy?: Record<Color, number | null> | null;
   clock?: ClockConfig | null;
+  white_id?: string | null;
+  black_id?: string | null;
+  ranked?: boolean;
+  rating?: GameRating | null;
+  vs?: "human" | "cpu";
+  cpu?: { level: number; name: string; elo: number } | null;
   live?: boolean;
+}
+
+export interface PlayerRow {
+  id: string;
+  name: string;
+  created_at: string | null;
+  rating: number;
+  peak: number;
+  games: number;
+  decided: number;
+  ranked: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  win_rate: number | null;
+  score_rate: number | null;
+  streak: number;
+  accuracy: number | null;
+  last_played: string | null;
+}
+
+export interface PlayerDetail {
+  player: PlayerRow;
+  history: { game_id: string; date: string | null; before: number; after: number; opponent_id: string; opponent: string; score: number }[];
+  openings: { name: string; eco: string | null; games: number; score: number; decided: number }[];
+  versus: { id: string; name: string; games: number; wins: number; draws: number; losses: number }[];
+  recent: { id: string; started_at: string | null; color: Color; opponent: string; result: string; moves: number | null; ranked: boolean;
+            opening: Opening | null; delta: number | null }[];
+  by_color: Record<Color, { games: number; wins: number }>;
 }
 
 export const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -318,4 +363,9 @@ export function fmtClock(ms: number): string {
 /** "5+2" a partir de la configuración del reloj. */
 export function clockLabel(c: ClockConfig | null | undefined): string {
   return c ? `${Number((c.base / 60).toFixed(2))}+${c.inc}` : "";
+}
+
+/** "+16" / "−8" / "0" para un cambio de ELO. */
+export function fmtDelta(d: number): string {
+  return d > 0 ? `+${d}` : d < 0 ? `−${Math.abs(d)}` : "±0";
 }

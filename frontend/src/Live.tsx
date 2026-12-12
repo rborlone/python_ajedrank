@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Board from "./Board";
 import { AccuracySummary, CameraPanel, ClockFace, EvalBar, LogList, MoveList, OpeningChip, useClockMs } from "./parts";
-import { api, resultText, START_FEN, useAsync, type Game, type Status } from "./api";
+import { api, fmtDelta, resultText, START_FEN, useAsync, type Game, type GameRating, type PlayerRow, type Status } from "./api";
 
 const STATE_TEXT: Record<string, string> = {
   idle: "Esperando…",
@@ -32,6 +32,24 @@ export default function Live({ status, game, connected }: { status: Status | nul
   const [customMin, setCustomMin] = useState("5");
   const [customInc, setCustomInc] = useState("0");
   const clockMs = useClockMs(status?.clock);
+  const [roster, setRoster] = useState<PlayerRow[]>([]);
+  const [whiteId, setWhiteId] = useState(() => localStorage.getItem("whiteId") || "");
+  const [blackId, setBlackId] = useState(() => localStorage.getItem("blackId") || "");
+  const [ranked, setRanked] = useState(() => localStorage.getItem("ranked") === "on");
+  const [newPlayer, setNewPlayer] = useState<string | null>(null);
+  const [rating, setRating] = useState<GameRating | null>(null);
+  const loadRoster = useCallback(() => {
+    api<{ players: PlayerRow[] }>("/api/players").then((r) => setRoster(r.players)).catch(() => undefined);
+  }, []);
+  const idle = status?.mode === "idle";
+  useEffect(() => { if (idle) loadRoster(); }, [idle, loadRoster]);
+  // al terminar una partida ranked, el servidor ya sabe cuánto cambió el ELO
+  const finishedId = status?.mode === "finished" ? game?.id : undefined;
+  const finishedRanked = !!game?.ranked;
+  useEffect(() => {
+    setRating(null);
+    if (finishedId && finishedRanked) api<Game>(`/api/games/${finishedId}`).then((g) => setRating(g.rating ?? null)).catch(() => undefined);
+  }, [finishedId, finishedRanked]);
 
   if (!status) return <div className="card"><p>{connected ? "Cargando…" : "Conectando con el servidor…"}</p></div>;
 
@@ -51,6 +69,23 @@ export default function Live({ status, game, connected }: { status: Status | nul
     if (tc === "custom") return { minutes: Number(customMin.replace(",", ".")) || 0, increment: Number(customInc) || 0 };
     const [m, i] = tc.split("+").map(Number);
     return { minutes: m, increment: i };
+  };
+  const known = (id: string) => roster.find((p) => p.id === id);
+  const whiteP = known(whiteId), blackP = known(blackId);
+  const canRank = !!whiteP && !!blackP && whiteP.id !== blackP.id;
+  const startBody = () => ({
+    white, black, clock: clockPayload(),
+    white_id: whiteP?.id, black_id: blackP?.id, ranked: ranked && canRank,
+  });
+  const pick = (color: "white" | "black", id: string) => {
+    (color === "white" ? setWhiteId : setBlackId)(id);
+    localStorage.setItem(color === "white" ? "whiteId" : "blackId", id);
+  };
+  const addPlayer = async () => {
+    const name = (newPlayer ?? "").trim();
+    if (!name) return;
+    const p = await run(() => api<PlayerRow>("/api/players", "POST", { name }));
+    if (p) { setNewPlayer(null); loadRoster(); if (!whiteId) pick("white", p.id); else if (!blackId) pick("black", p.id); }
   };
   const nameOf = (c: "white" | "black") => (game ? (c === "white" ? game.white : game.black) : c === "white" ? "Blancas" : "Negras");
   const top = flipped ? "white" : "black", bottom = flipped ? "black" : "white";
@@ -120,9 +155,37 @@ export default function Live({ status, game, connected }: { status: Status | nul
               {status.camera.error && <p className="err">{status.camera.error}</p>}
               <p className="muted small">Coloca todas las piezas en la posición inicial, retira las manos del tablero y pulsa iniciar.</p>
               <div className="grid2">
-                <input placeholder="Blancas (opcional)" value={white} onChange={(e) => setWhite(e.target.value)} />
-                <input placeholder="Negras (opcional)" value={black} onChange={(e) => setBlack(e.target.value)} />
+                {(["white", "black"] as const).map((c) => {
+                  const id = c === "white" ? whiteId : blackId;
+                  const sel = known(id);
+                  const guest = c === "white" ? white : black;
+                  return (
+                    <div key={c} className="pickcol">
+                      <select value={sel ? id : ""} onChange={(e) => pick(c, e.target.value)} aria-label={c === "white" ? "Jugador de las blancas" : "Jugador de las negras"}>
+                        <option value="">{c === "white" ? "⚪ Blancas · invitado" : "⚫ Negras · invitado"}</option>
+                        {roster.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.rating})</option>)}
+                      </select>
+                      {!sel && (
+                        <input placeholder="Nombre (opcional)" value={guest} onChange={(e) => (c === "white" ? setWhite : setBlack)(e.target.value)} />
+                      )}
+                    </div>
+                  );
+                })}
               </div>
+              {newPlayer === null ? (
+                <button className="ghost addplayer" onClick={() => setNewPlayer("")}>＋ Nuevo jugador</button>
+              ) : (
+                <form className="row" onSubmit={(e) => { e.preventDefault(); void addPlayer(); }}>
+                  <input autoFocus placeholder="Nombre del jugador" value={newPlayer} maxLength={30} onChange={(e) => setNewPlayer(e.target.value)} />
+                  <button disabled={busy || !newPlayer.trim()}>Añadir</button>
+                  <button type="button" className="ghost" onClick={() => setNewPlayer(null)}>Cancelar</button>
+                </form>
+              )}
+              <label className={`switch ${canRank ? "" : "off"}`} title={canRank ? "" : "Elige dos jugadores registrados distintos"}>
+                <input type="checkbox" checked={ranked && canRank} disabled={!canRank}
+                       onChange={(e) => { setRanked(e.target.checked); localStorage.setItem("ranked", e.target.checked ? "on" : "off"); }} />
+                <span>Partida ranked <span className="muted small">{canRank ? "(mueve el ELO)" : "(necesita dos jugadores registrados)"}</span></span>
+              </label>
               <div className="row tcrow">
                 <label className="muted small" htmlFor="tc">Reloj</label>
                 <select id="tc" value={tc} onChange={(e) => { setTc(e.target.value); localStorage.setItem("tc", e.target.value); }}>
@@ -142,7 +205,7 @@ export default function Live({ status, game, connected }: { status: Status | nul
                   </>
                 )}
               </div>
-              <button className="primary" disabled={busy || !camOk} onClick={() => run(() => api("/api/game/start", "POST", { white, black, clock: clockPayload() }))}>
+              <button className="primary" disabled={busy || !camOk} onClick={() => run(() => api("/api/game/start", "POST", startBody()))}>
                 {busy ? "Calibrando…" : "Iniciar partida"}
               </button>
               <div className="row between">
@@ -222,6 +285,20 @@ export default function Live({ status, game, connected }: { status: Status | nul
                 <b>{resultText(game.result)}</b>
                 {game.termination ? ` — ${game.termination}` : ""}
               </p>
+              {game.ranked && (
+                game.result === "*" ? <p className="muted small">Partida ranked sin resultado: no cambia el ELO.</p>
+                : rating ? (
+                  <div className="ratingchg">
+                    {(["white", "black"] as const).map((c) => (
+                      <div key={c}>
+                        <span className="muted small">{c === "white" ? "⚪" : "⚫"} {c === "white" ? game.white : game.black}</span>
+                        <b>{rating[c].before} → {rating[c].after}</b>
+                        <span className={`tag ${rating[c].delta >= 0 ? "good" : "danger"}`}>{fmtDelta(rating[c].delta)}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : null
+              )}
               {game.analysis ? (
                 <AccuracySummary analysis={game.analysis} white={game.white} black={game.black} />
               ) : status.engine.available && game.moves.length > 0 ? (
@@ -236,7 +313,7 @@ export default function Live({ status, game, connected }: { status: Status | nul
           {error && <p className="err">{error}</p>}
           {error?.startsWith("Tablero desordenado") && (
             <button className="ghost" disabled={busy}
-                    onClick={() => run(() => api("/api/game/start", "POST", { white, black, force: true })).then(() => setError(null))}>
+                    onClick={() => run(() => api("/api/game/start", "POST", { ...startBody(), force: true })).then(() => setError(null))}>
               Iniciar de todos modos
             </button>
           )}

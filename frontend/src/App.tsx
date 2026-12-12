@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import History from "./History";
+import Cpu from "./Cpu";
 import Live from "./Live";
+import Players from "./Players";
+import Study from "./Study";
 import { useLive, type LogEntry } from "./api";
 
 /** Pitido corto con WebAudio (requiere haber interactuado con la página antes). */
@@ -27,7 +30,8 @@ function useBeep(enabled: boolean) {
 }
 
 export default function App() {
-  const [tab, setTab] = useState<"live" | "history">("live");
+  const [tab, setTab] = useState<"live" | "cpu" | "study" | "history" | "players">("live");
+  const [playerId, setPlayerId] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [sound, setSound] = useState(() => localStorage.getItem("sound") !== "off");
   const [theme, setTheme] = useState<"dark" | "light">(() => (document.documentElement.dataset.theme === "light" ? "light" : "dark"));
@@ -52,7 +56,10 @@ export default function App() {
         <h1><img className="logo" src={`${import.meta.env.BASE_URL}pieces/wn.svg`} alt="" />Ajedrank</h1>
         <nav>
           <button className={tab === "live" ? "on" : ""} onClick={() => setTab("live")}>En vivo</button>
+          <button className={tab === "cpu" ? "on" : ""} onClick={() => setTab("cpu")}>Vs CPU</button>
+          <button className={tab === "study" ? "on" : ""} onClick={() => setTab("study")}>Estudio</button>
           <button className={tab === "history" ? "on" : ""} onClick={() => { setTab("history"); setOpenId(null); }}>Partidas</button>
+          <button className={tab === "players" ? "on" : ""} onClick={() => { setTab("players"); setPlayerId(null); }}>Jugadores</button>
         </nav>
         <div className="row">
           <button
@@ -79,7 +86,11 @@ export default function App() {
         </div>
       </header>
       <main>
-        {tab === "live" ? <Live status={status} game={game} connected={connected} /> : <History openId={openId} setOpenId={setOpenId} />}
+        {tab === "live" ? <Live status={status} game={game} connected={connected} />
+          : tab === "cpu" ? <Cpu />
+          : tab === "study" ? <Study />
+          : tab === "history" ? <History openId={openId} setOpenId={setOpenId} />
+          : <Players openId={playerId} setOpenId={setPlayerId} onOpenGame={(id) => { setOpenId(id); setTab("history"); }} />}
       </main>
     </div>
   );
