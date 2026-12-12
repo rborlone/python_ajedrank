@@ -367,10 +367,44 @@ def load_json(name: str) -> list[dict]:
     return json.loads(f.read_text(encoding="utf-8")) if f.exists() else []
 
 
-def classic_games() -> list[dict]:
+def _overlay(es, en):
+    """Superpone la traducción `en` sobre el original `es` (misma estructura); lo que falte queda en español."""
+    if isinstance(es, dict) and isinstance(en, dict):
+        return {k: _overlay(v, en[k]) if k in en else v for k, v in es.items()}
+    if isinstance(es, list) and isinstance(en, list):
+        if es and all(isinstance(x, dict) and "id" in x for x in es):
+            by_id = {x.get("id"): x for x in en if isinstance(x, dict)}
+            return [_overlay(x, by_id[x["id"]]) if x["id"] in by_id else x for x in es]
+        return [_overlay(x, en[i]) if i < len(en) else x for i, x in enumerate(es)] if len(es) == len(en) else es
+    if isinstance(es, str) and isinstance(en, str):
+        return en
+    return es
+
+
+_LANG_CACHE: dict[tuple[str, str], list[dict]] = {}
+
+
+def load_lang(name: str, lang: str = "es") -> list[dict]:
+    """Contenido de estudio (`lessons.json`...) en el idioma pedido ('es' | 'en'); cae al español si falta algo."""
+    key = (name, "en" if lang == "en" else "es")
+    if key not in _LANG_CACHE:
+        base = load_json(name)
+        if key[1] == "en":
+            en = load_json(name.replace(".json", ".en.json"))
+            base = _overlay(base, en) if en else base
+        _LANG_CACHE[key] = base
+    return _LANG_CACHE[key]
+
+
+def lang_of(request) -> str:
+    """Idioma de la petición según la cabecera `x-lang` ('en' o 'es')."""
+    return "en" if (request.headers.get("x-lang") or "").lower().startswith("en") else "es"
+
+
+def classic_games(lang: str = "es") -> list[dict]:
     """Partidas clásicas con sus jugadas ya convertidas (uci, san, fen) a partir del PGN."""
     out = []
-    for g in load_json("classics.json"):
+    for g in load_lang("classics.json", lang):
         b = chess.Board()
         moves = []
         for i, san in enumerate(g["moves"].split(), start=1):
@@ -423,7 +457,7 @@ class OpeningTree:
         if cur is None or len(row["name"]) < len(cur[1]):
             node["short"] = (row["eco"], row["name"])
 
-    def explore(self, ucis: list[str]) -> dict:
+    def explore(self, ucis: list[str], lang: str = "es") -> dict:
         node, current = self.root, None
         b = chess.Board()
         for u in ucis:
@@ -434,19 +468,21 @@ class OpeningTree:
             b.push_uci(u)
             if node["line"]:
                 current = node["line"]
+        tr = (lambda n: n) if lang == "en" else self._tr  # en inglés se muestran los nombres originales de la base
         kids = []
         for u, ch in sorted(node["c"].items(), key=lambda kv: (-kv[1]["n"], kv[0])):
             eco, name = ch["line"] or ch["short"]
-            kids.append({"uci": u, "san_es": san_es(b.san(chess.Move.from_uci(u))), "eco": eco, "name": self._tr(name),
+            san = b.san(chess.Move.from_uci(u))
+            kids.append({"uci": u, "san": san, "san_es": san_es(san), "eco": eco, "name": tr(name),
                          "lines": ch["n"], "named": ch["line"] is not None})
         return {"known": True, "fen": b.fen(), "total": node["n"], "ends": node["line"] is not None,
-                "opening": {"eco": current[0], "name": self._tr(current[1])} if current else None, "children": kids}
+                "opening": {"eco": current[0], "name": tr(current[1])} if current else None, "children": kids}
 
 
-def repertoire() -> list[dict]:
+def repertoire(lang: str = "es") -> list[dict]:
     """Repertorio comentado con las jugadas convertidas (uci, san, fen) y las trampas."""
     out = []
-    for o in load_json("repertoire.json"):
+    for o in load_lang("repertoire.json", lang):
         def conv(line: str) -> list[dict]:
             b, mv = chess.Board(), []
             for i, san in enumerate(line.split(), start=1):

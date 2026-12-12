@@ -1,0 +1,230 @@
+[
+ {
+  "id": "opera",
+  "title": "The Opera Game",
+  "white": "Paul Morphy",
+  "black": "Duke of Brunswick and Count Isouard",
+  "year": 1858,
+  "event": "Exhibition at the Paris Opera",
+  "result": "1-0",
+  "level": "Beginner",
+  "summary": "Morphy plays two amateurs while listening to the opera. It is the best example of rapid development: every move adds a piece to the attack, and it ends with a queen sacrifice and mate.",
+  "lessons": [
+   "Develop your pieces before attacking.",
+   "Don't spend moves with the same piece in the opening.",
+   "A sacrifice is worth it if it leads to mate."
+  ],
+  "moves": "e4 e5 Nf3 d6 d4 Bg4 dxe5 Bxf3 Qxf3 dxe5 Bc4 Nf6 Qb3 Qe7 Nc3 c6 Bg5 b5 Nxb5 cxb5 Bxb5+ Nbd7 O-O-O Rd8 Rxd7 Rxd7 Rd1 Qe6 Bxd7+ Nxd7 Qb8+ Nxb8 Rd8#",
+  "notes": {
+   "13": "Queen b3: threatens both Qxb7 and Bxf7+. Two threats with a single move.",
+   "17": "Bishop g5: pins the f6 knight against the queen on e7.",
+   "18": "Black tries to drive the bishop away with b5, but still has not developed its pieces.",
+   "19": "Knight sacrifice on b5 to open lines against the black king.",
+   "23": "Queenside castling: the rook reaches the d file and all the white pieces take part.",
+   "25": "Rook sacrifice on d7: it gains time and keeps the pin.",
+   "31": "Queen sacrifice! It forces a capture and prepares the mate.",
+   "33": "Checkmate with the rook. All the white pieces took part in the attack."
+  }
+ },
+ {
+  "id": "inmortal",
+  "title": "The Immortal Game",
+  "white": "Adolf Anderssen",
+  "black": "Lionel Kieseritzky",
+  "year": 1851,
+  "event": "Friendly game, London",
+  "result": "1-0",
+  "level": "Intermediate",
+  "summary": "Anderssen sacrifices both rooks and the queen to checkmate with the minor pieces he has left. It is the symbol of romantic chess: initiative and attack are worth more than material.",
+  "lessons": [
+   "Material is not everything: time and activity can be worth more.",
+   "Coordinated minor pieces can deliver mate without help.",
+   "An uncastled king in the center is a target."
+  ],
+  "moves": "e4 e5 f4 exf4 Bc4 Qh4+ Kf1 b5 Bxb5 Nf6 Nf3 Qh6 d3 Nh5 Nh4 Qg5 Nf5 c6 g4 Nf6 Rg1 cxb5 h4 Qg6 h5 Qg5 Qf3 Ng8 Bxf4 Qf6 Nc3 Bc5 Nd5 Qxb2 Bd6 Bxg1 e5 Qxa1+ Ke2 Na6 Nxg7+ Kd8 Qf6+ Nxf6 Be7#",
+  "notes": {
+   "3": "King's Gambit: White offers a pawn to open the f file and attack.",
+   "7": "White loses the right to castle, but gains time with the attack.",
+   "19": "g4 attacks the knight on h5 and forces it to retreat.",
+   "33": "The knight reaches d5 with threats against c7 and f6.",
+   "34": "Black takes a pawn and threatens the rook on a1. It looks like Black is winning.",
+   "35": "Bishop to d6: Anderssen leaves both his rooks undefended and keeps attacking.",
+   "37": "The e5 pawn controls d6 and f6: it will be key in the final mating net.",
+   "38": "Black captures the second rook with check. Black is up two rooks... but its king is trapped.",
+   "43": "Queen sacrifice! It forces a capture and leaves the king with no squares.",
+   "45": "Mate with bishop and knights: White wins with three minor pieces."
+  }
+ },
+ {
+  "id": "siempreviva",
+  "title": "The Evergreen Game",
+  "white": "Adolf Anderssen",
+  "black": "Jean Dufresne",
+  "year": 1852,
+  "event": "Friendly game, Berlin",
+  "result": "1-0",
+  "level": "Intermediate",
+  "summary": "Anderssen sacrifices a knight, a rook and the queen, and finishes with a bishop mate. It is called that because its beauty never fades.",
+  "lessons": [
+   "With good activity, pieces are worth more than material.",
+   "Pins and open files are ammunition for the attack.",
+   "Calculate to the end before sacrificing."
+  ],
+  "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Ba5 d4 exd4 O-O d3 Qb3 Qf6 e5 Qg6 Re1 Nge7 Ba3 b5 Qxb5 Rb8 Qa4 Bb6 Nbd2 Bb7 Ne4 Qf5 Bxd3 Qh5 Nf6+ gxf6 exf6 Rg8 Rad1 Qxf3 Rxe7+ Nxe7 Qxd7+ Kxd7 Bf5+ Ke8 Bd7+ Kf8 Bxe7#",
+  "notes": {
+   "7": "Evans Gambit: White gives a pawn (b4) to gain time and control the center.",
+   "15": "Queen b3: attacks f7 and b7 at the same time.",
+   "17": "e5 attacks the queen and opens the diagonal for the a3 bishop.",
+   "33": "Knight sacrifice with check: it opens up the black king.",
+   "38": "Black captures the knight on f3, but it is too late: Anderssen has a combination.",
+   "39": "Rook sacrifice with check: it eliminates the defender.",
+   "41": "Queen sacrifice! It destroys the black king's last defense.",
+   "47": "Bishop mate: Anderssen finishes without the queen or the rooks."
+  }
+ },
+ {
+  "id": "siglo",
+  "title": "The Game of the Century",
+  "white": "Donald Byrne",
+  "black": "Robert (Bobby) Fischer",
+  "year": 1956,
+  "event": "Rosenwald Memorial, New York",
+  "result": "0-1",
+  "level": "Advanced",
+  "summary": "Fischer, at 13, sacrifices his queen for a mating net with bishop, rook and knights. A sacrifice his opponent could not refuse and that the youngster saw all the way to the end.",
+  "lessons": [
+   "A queen sacrifice can be correct if it leaves very active pieces.",
+   "Repeated checks with the knight can gain time.",
+   "Calculate precisely before giving up material."
+  ],
+  "moves": "Nf3 Nf6 c4 g6 Nc3 Bg7 d4 O-O Bf4 d5 Qb3 dxc4 Qxc4 c6 e4 Nbd7 Rd1 Nb6 Qc5 Bg4 Bg5 Na4 Qa3 Nxc3 bxc3 Nxe4 Bxe7 Qb6 Bc4 Nxc3 Bc5 Rfe8+ Kf1 Be6 Bxb6 Bxc4+ Kg1 Ne2+ Kf1 Nxd4+ Kg1 Ne2+ Kf1 Nc3+ Kg1 axb6 Qb4 Ra4 Qxb6 Nxd1 h3 Rxa2 Kh2 Nxf2 Re1 Rxe1 Qd8+ Bf8 Nxe1 Bd5 Nf3 Ne4 Qb8 b5 h4 h5 Ne5 Kg7 Kg1 Bc5+ Kf1 Ng3+ Ke1 Bb4+ Kd1 Bb3+ Kc1 Ne2+ Kb1 Nc3+ Kc1 Rc2#",
+  "notes": {
+   "22": "Na4: attacks the white queen and starts Fischer's combination.",
+   "26": "Fischer takes a pawn and leaves the g5 bishop hanging: Byrne thinks he is winning material.",
+   "34": "Be6!! Fischer offers the queen. If Byrne takes it, Bxc4+ follows with an unstoppable attack.",
+   "35": "Byrne accepts and takes the queen.",
+   "36": "Check with attack: the black knight, bishop and rook work together.",
+   "46": "In return for the queen, Fischer has a rook, a bishop and a pawn, and his attack goes on.",
+   "82": "Rook mate on c2: the white king is boxed in by its own pieces."
+  }
+ },
+ {
+  "id": "kasparov-topalov",
+  "title": "Kasparov's Immortal",
+  "white": "Garry Kasparov",
+  "black": "Veselin Topalov",
+  "year": 1999,
+  "event": "Hoogovens Tournament, Wijk aan Zee",
+  "result": "1-0",
+  "level": "Advanced",
+  "summary": "Kasparov sacrifices a rook on d4 and launches a 20-move attack in which the black king crosses the whole board. It is considered one of the best games of modern chess.",
+  "lessons": [
+   "A rook sacrifice for an attack can be winning if the enemy king is left exposed.",
+   "Keep the enemy king in the open: without shelter there is no defense.",
+   "Calculate long, forced lines."
+  ],
+  "moves": "e4 d6 d4 Nf6 Nc3 g6 Be3 Bg7 Qd2 c6 f3 b5 Nge2 Nbd7 Bh6 Bxh6 Qxh6 Bb7 a3 e5 O-O-O Qe7 Kb1 a6 Nc1 O-O-O Nb3 exd4 Rxd4 c5 Rd1 Nb6 g3 Kb8 Na5 Ba8 Bh3 d5 Qf4+ Ka7 Rhe1 d4 Nd5 Nbxd5 exd5 Qd6 Rxd4 cxd4 Re7+ Kb6 Qxd4+ Kxa5 b4+ Ka4 Qc3 Qxd5 Ra7 Bb7 Rxb7 Qc4 Qxf6 Kxa3 Qxa6+ Kxb4 c3+ Kxc3 Qa1+ Kd2 Qb2+ Kd1 Bf1 Rd2 Rd7 Rxd7 Bxc4 bxc4 Qxh8 Rd3 Qa8 c3 Qa4+ Ke1 f4 f5 Kc1 Rd2 Qa7",
+  "notes": {
+   "47": "Rxd4!! Rook sacrifice: it opens up the black king and launches an attack of more than 20 moves.",
+   "49": "Check with the rook: the black king starts to run.",
+   "51": "White queen with check: it drags the black king even farther away.",
+   "57": "Ra7: another rook joins the attack.",
+   "71": "Bishop to f1: a quiet and very precise move that closes the black king's exits.",
+   "87": "White wins material; the black king was too exposed."
+  }
+ },
+ {
+  "id": "fischer-spassky-6",
+  "title": "Fischer - Spassky, game 6",
+  "white": "Robert (Bobby) Fischer",
+  "black": "Boris Spassky",
+  "year": 1972,
+  "event": "World Championship, Reykjavik",
+  "result": "1-0",
+  "level": "Advanced",
+  "summary": "Fischer plays 1.c4, something unusual for him, and wins with clean positional play. Spassky, the champion, applauded at the end: many consider it the purest game of the match.",
+  "lessons": [
+   "A good position is won with simple, clear plans.",
+   "Advancing pawns at the right moment gains space.",
+   "The attack on the king comes after dominating the center."
+  ],
+  "moves": "c4 e6 Nf3 d5 d4 Nf6 Nc3 Be7 Bg5 O-O e3 h6 Bh4 b6 cxd5 Nxd5 Bxe7 Qxe7 Nxd5 exd5 Rc1 Be6 Qa4 c5 Qa3 Rc8 Bb5 a6 dxc5 bxc5 O-O Ra7 Be2 Nd7 Nd4 Qf8 Nxe6 fxe6 e4 d4 f4 Qe7 e5 Rb8 Bc4 Kh8 Qh3 Nf8 b3 a5 f5 exf5 Rxf5 Nh7 Rcf1 Qd8 Qg3 Re7 h4 Rbb7 e6 Rbc7 Qe5 Qe8 a4 Qd8 R1f2 Qe8 R2f3 Qd8 Bd3 Qe8 Qe4 Nf6 Rxf6 gxf6 Rxf6 Kg8 Bc4 Kh8 Qf4",
+  "notes": {
+   "1": "1.c4: the English Opening. Fischer almost always played 1.e4; this surprise threw Spassky off.",
+   "37": "Fischer trades the knight for the bishop on e6 and damages Black's pawn structure.",
+   "39": "The e4 advance takes the center.",
+   "43": "e5: gains space and limits the black pieces.",
+   "51": "f5: opens files toward the black king.",
+   "61": "e6: the pawn advances and breaks the defense.",
+   "75": "Exchange sacrifice: the rook is given up to break the king's protection.",
+   "81": "Spassky resigned and applauded: the position was already winning."
+  }
+ },
+ {
+  "id": "reti-tartakower",
+  "title": "Réti's Miniature",
+  "white": "Richard Réti",
+  "black": "Savielly Tartakower",
+  "year": 1910,
+  "event": "Tournament game, Vienna",
+  "result": "1-0",
+  "level": "Beginner",
+  "summary": "One of the most famous miniatures: Réti sacrifices the queen with check on d8, and after ...Rxd8, the double check and the bishop mate end the game in 11 moves.",
+  "lessons": [
+   "Double checks force the king to move: they cannot be blocked.",
+   "Before capturing, check whether the opponent has a discovered check.",
+   "A queen sacrifice can be the strongest move."
+  ],
+  "moves": "e4 c6 d4 d5 Nc3 dxe4 Nxe4 Nf6 Qd3 e5 dxe5 Qa5+ Bd2 Qxe5 O-O-O Nxe4 Qd8+ Kxd8 Bg5+ Kc7 Bd8#",
+  "notes": {
+   "15": "Queenside castling: the rook lands on the d file, aiming at the black king.",
+   "17": "Queen sacrifice with check! The black king is forced to capture.",
+   "19": "Double check (bishop and rook at once): only the king can move.",
+   "21": "Mate with the bishop on d8: the king is boxed in by its own pieces."
+  }
+ },
+ {
+  "id": "deep-blue",
+  "title": "Deep Blue - Kasparov, game 6",
+  "white": "Deep Blue",
+  "black": "Garry Kasparov",
+  "year": 1997,
+  "event": "Kasparov - Deep Blue match, New York",
+  "result": "1-0",
+  "level": "Intermediate",
+  "summary": "The decisive game of the 1997 match: for the first time a computer beats a world champion in a match. Kasparov, with Black, fell for a knight sacrifice already known in Caro-Kann theory.",
+  "lessons": [
+   "Know the theory of your opening: one bad move in the opening can decide the game.",
+   "A knight sacrifice on e6 destroys the pawn structure.",
+   "Engines calculate without getting tired: human preparation matters."
+  ],
+  "moves": "e4 c6 d4 d5 Nc3 dxe4 Nxe4 Nd7 Ng5 Ngf6 Bd3 e6 N1f3 h6 Nxe6 Qe7 O-O fxe6 Bg6+ Kd8 Bf4 b5 a4 Bb7 Re1 Nd5 Bg3 Kc8 axb5 cxb5 Qd3 Bc6 Bf5 exf5 Rxe7 Bxe7 c4",
+  "notes": {
+   "15": "Nxe6: a knight sacrifice that destroys the black king's protection.",
+   "19": "Bishop g6 with check: the black king must go to d8 and loses the right to castle.",
+   "37": "Kasparov resigned: White wins material and keeps a decisive attack."
+  }
+ },
+ {
+  "id": "legal",
+  "title": "The Légal Mate",
+  "white": "Légal de Kermeur",
+  "black": "Saint Brie",
+  "year": 1750,
+  "event": "Game at the Café de la Régence, Paris",
+  "result": "1-0",
+  "level": "Beginner",
+  "summary": "A classic opening trick: White leaves the queen hanging, but if it is taken, a mate with minor pieces ends the game in 7 moves. Ideal for learning not to be too greedy.",
+  "lessons": [
+   "Don't capture a piece without looking at what threat it leaves behind.",
+   "A mate with a knight and a bishop is possible with few pieces.",
+   "Opening traps exist: beware of \"free\" captures!"
+  ],
+  "moves": "e4 e5 Nf3 d6 Bc4 Bg4 Nc3 g6 Nxe5 Bxd1 Bxf7+ Ke7 Nd5#",
+  "notes": {
+   "9": "Nxe5: White ignores the threat to its queen. If they capture it, Bxf7+ and Nd5# follow.",
+   "11": "Bxf7+: a check that forces the king to e7.",
+   "13": "Légal's Mate: bishop and knight trap the king on e7."
+  }
+ }
+]

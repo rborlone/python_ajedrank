@@ -10,8 +10,9 @@ import Versus from "./Versus";
 import Perfil, { Avatar, LoginScreen } from "./Perfil";
 import { goLogin, returnTo, useAuth } from "./auth";
 import { PAGES, STUDY_PAGES, type PageKey } from "./pages";
+import LangSwitch from "./LangSwitch";
+import { t, tt } from "./i18n";
 import { api, useLive, type LogEntry, type PlayerRow } from "./api";
-
 /** Pitido corto con WebAudio (requiere haber interactuado con la página antes). */
 function useBeep(enabled: boolean) {
   const ctx = useRef<AudioContext | null>(null);
@@ -50,6 +51,7 @@ export default function App() {
   const [incoming, setIncoming] = useState(0);
   const auth = useAuth();
   const [drawer, setDrawer] = useState(false);
+  const [acct, setAcct] = useState(false); // menú de la cuenta en celular y tablet
   const [playerId, setPlayerId] = useState<string | null>(null); // perfil abierto en «Jugadores»
   const [openId, setOpenId] = useState<string | null>(null); // partida abierta en «Historial»
   const [analysisFen, setAnalysisFen] = useState<string | null>(null);
@@ -58,17 +60,17 @@ export default function App() {
   const [sound, setSound] = useState(() => localStorage.getItem("sound") !== "off");
   const [theme, setTheme] = useState<"dark" | "light">(() => (document.documentElement.dataset.theme === "light" ? "light" : "dark"));
   const toggleTheme = () => {
-    const t = theme === "dark" ? "light" : "dark";
-    setTheme(t);
-    document.documentElement.dataset.theme = t;
-    localStorage.setItem("theme", t);
+    const nt = theme === "dark" ? "light" : "dark";
+    setTheme(nt);
+    document.documentElement.dataset.theme = nt;
+    localStorage.setItem("theme", nt);
   };
   const beep = useBeep(sound);
   const onAlert = useCallback((e: LogEntry) => { if (e.severity !== "info") beep(); }, [beep]);
   const { status, game, connected } = useLive(onAlert, remote === false); // quien entra desde fuera no ve la cámara
 
   useEffect(() => {
-    const h = () => { const r = parseHash(); setPage(r.key); setSub(r.sub); setDrawer(false); window.scrollTo(0, 0); };
+    const h = () => { const r = parseHash(); setPage(r.key); setSub(r.sub); setDrawer(false); window.scrollTo(0, 0); setAcct(false); };
     window.addEventListener("hashchange", h);
     return () => window.removeEventListener("hashchange", h);
   }, []);
@@ -99,8 +101,8 @@ export default function App() {
     const tick = () => api<{ incoming: unknown[] }>(`/api/online/lobby?name=${encodeURIComponent(name)}&player_id=${who}`)
       .then((r) => setIncoming(r.incoming.length)).catch(() => undefined);
     void tick();
-    const t = window.setInterval(tick, 6000);
-    return () => clearInterval(t);
+    const iv = window.setInterval(tick, 6000);
+    return () => clearInterval(iv);
   }, [remote, who, roster]);
   useEffect(() => { if (incoming > prevIncoming.current) beep(); prevIncoming.current = incoming; }, [incoming, beep]);
 
@@ -108,7 +110,7 @@ export default function App() {
   const info = PAGES.find((p) => p.key === page) ?? PAGES[0];
   const playing = status?.mode === "playing";
   useEffect(() => {
-    document.title = alert ? `⚠ ${alert.message.slice(0, 40)} — Ajedrank` : page === "inicio" ? "Ajedrank" : `${info.title} — Ajedrank`;
+    document.title = alert ? `⚠ ${tt(alert.message).slice(0, 40)} — Ajedrank` : page === "inicio" ? "Ajedrank" : `${info.title} — Ajedrank`;
   }, [alert, page, info.title]);
 
   const groups = [...new Set(PAGES.map((p) => p.group))];
@@ -117,14 +119,14 @@ export default function App() {
     return (
       <button key={k} className={`navitem ${page === k ? "on" : ""}`} onClick={() => (k === "perfil" && !auth.user ? goLogin() : go(k))} aria-current={page === k ? "page" : undefined}>
         {k === "perfil" && auth.user ? <Avatar user={auth.user} size={20} /> : <Icon name={p.icon} />}
-        <span>{k === "perfil" ? (auth.user ? auth.user.username : "Iniciar sesión") : p.label}</span>
-        {k === "camara" && playing && <span className="livedot" title="Partida en curso" />}
-        {k === "versus" && incoming > 0 && <span className="badge" title="Te han desafiado">{incoming}</span>}
+        <span>{k === "perfil" ? (auth.user ? auth.user.username : t("Iniciar sesión")) : p.label}</span>
+        {k === "camara" && playing && <span className="livedot" title={t("Partida en curso")} />}
+        {k === "versus" && incoming > 0 && <span className="badge" title={t("Te han desafiado")}>{incoming}</span>}
       </button>
     );
   };
 
-  if (remote === null) return <p className="muted" style={{ padding: 24 }}>Cargando…</p>;
+  if (remote === null) return <p className="muted" style={{ padding: 24 }}>{t("Cargando…")}</p>;
   if (page === "login") {
     return <LoginScreen auth={auth} remote={remote} onGuest={() => { const r = returnTo(); if (r === "/") goHash(remote ? "#/versus" : "#/inicio"); else location.href = r; }} />;
   }
@@ -135,20 +137,21 @@ export default function App() {
         <header className="topbar" style={{ display: "flex" }}>
           <button className="brand small" onClick={() => goHash("#/versus")}><img className="logo" src={`${import.meta.env.BASE_URL}pieces/wn.svg`} alt="" /><span>Ajedrank</span></button>
           <span className="row">
-            <button className={page !== "perfil" ? "on" : "ghost"} onClick={() => goHash("#/versus")}>Jugar</button>
+            <button className={page !== "perfil" ? "on" : "ghost"} onClick={() => goHash("#/versus")}>{t("Jugar")}</button>
             <button className={page === "perfil" ? "on" : "ghost"} onClick={() => (auth.user ? goHash("#/perfil") : goLogin())}>
-              {auth.user ? <><Avatar user={auth.user} size={20} /> {auth.user.username}</> : "Iniciar sesión"}
+              {auth.user ? <><Avatar user={auth.user} size={20} /> {auth.user.username}</> : t("Iniciar sesión")}
             </button>
-            {auth.user && <button className="ghost" onClick={() => void auth.logout()}>Cerrar sesión</button>}
+            {auth.user && <button className="ghost" onClick={() => void auth.logout()}>{t("Cerrar sesión")}</button>}
+            <LangSwitch />
           </span>
         </header>
         <main>
           {page === "perfil" ? <Perfil auth={auth} remote roster={[]} onChanged={() => undefined} /> : (
             <>
-              <div className="pagehead"><h2>Jugar online</h2><p>Acepta un desafío con un código o enlace, o abre una partida en el lobby.</p></div>
+              <div className="pagehead"><h2>{t("Jugar online")}</h2><p>{t("Acepta un desafío con un código o enlace, o abre una partida en el lobby.")}</p></div>
               {!auth.user && auth.ready && (auth.auth.google || auth.auth.dev) && (
-                <p className="notice"><span>Entra con tu cuenta para jugar partidas <b>ranked</b> y tener tu perfil y tu ELO. También puedes jugar como invitado.</span>
-                  <button className="primary" onClick={goLogin}>Iniciar sesión</button></p>
+                <p className="notice"><span>{t("Entra con tu cuenta para jugar partidas")} <b>ranked</b> {t("y tener tu perfil y tu ELO. También puedes jugar como invitado.")}</span>
+                  <button className="primary" onClick={goLogin}>{t("Iniciar sesión")}</button></p>
               )}
               <Versus remote me={meRow} players={[]} sub={page === "versus" ? sub : ""} go={goHash} />
             </>
@@ -158,11 +161,25 @@ export default function App() {
     );
   }
 
+  const toolbar = (
+    <div className="toolbar">
+      <span className={`conn ${connected ? "up" : "down"}`} title={connected ? t("conectado") : t("sin conexión")}><span className="conntxt">{connected ? t("conectado") : t("sin conexión")}</span></span>
+      <button className="ghost iconbtn" title={sound ? t("Sonido de alertas activado") : t("Sonido de alertas silenciado")} aria-label={t("Sonido de alertas")} aria-pressed={sound}
+              onClick={() => { const v = !sound; setSound(v); localStorage.setItem("sound", v ? "on" : "off"); }}>
+        <Icon name={sound ? "bell" : "bellOff"} size={18} />
+      </button>
+      <button className="ghost iconbtn" title={theme === "dark" ? t("Cambiar a tema claro") : t("Cambiar a tema oscuro")} aria-label={t("Cambiar tema")} onClick={toggleTheme}>
+        <Icon name={theme === "dark" ? "sun" : "moon"} size={18} />
+      </button>
+      <LangSwitch />
+    </div>
+  );
+
   return (
     <div className="shell">
       {drawer && <div className="scrim" onClick={() => setDrawer(false)} />}
       <aside className={`sidebar ${drawer ? "open" : ""}`}>
-        <button className="brand" onClick={() => go("inicio")} aria-label="Ir al inicio">
+        <button className="brand" onClick={() => go("inicio")} aria-label={t("Ir al inicio")}>
           <img className="logo" src={`${import.meta.env.BASE_URL}pieces/wn.svg`} alt="" /><span>Ajedrank</span>
         </button>
         {groups.map((g) => (
@@ -174,49 +191,64 @@ export default function App() {
         <div className="sidefoot">
           {auth.user ? (
             <div className="acct">
-              <button className="acctuser" onClick={() => go("perfil")} title="Ver mi perfil">
+              <button className="acctuser" onClick={() => go("perfil")} title={t("Ver mi perfil")}>
                 <Avatar user={auth.user} size={32} />
-                <span><b>{auth.user.username}</b><small>Jugando con tu cuenta</small></span>
+                <span><b>{auth.user.username}</b><small>{t("Jugando con tu cuenta")}</small></span>
               </button>
-              <button className="logoutbtn" onClick={() => void auth.logout()}><Icon name="logout" size={16} /> Cerrar sesión</button>
+              <button className="logoutbtn" onClick={() => void auth.logout()}><Icon name="logout" size={16} /> {t("Cerrar sesión")}</button>
             </div>
           ) : (
             <div className="acct">
               {(auth.auth.google || auth.auth.dev) && (
-                <button className="primary loginbtn" onClick={goLogin}><Icon name="user" size={18} /> Iniciar sesión</button>
+                <button className="primary loginbtn" onClick={goLogin}><Icon name="user" size={18} /> {t("Iniciar sesión")}</button>
               )}
               <label className="whoami">
-                <span className="navtitle">Jugador</span>
-                <select value={who} onChange={(e) => { setMe(e.target.value); localStorage.setItem("studyPlayer", e.target.value); }} aria-label="Jugador activo">
-                  <option value="">Invitado</option>
+                <span className="navtitle">{t("Jugador")}</span>
+                <select value={who} onChange={(e) => { setMe(e.target.value); localStorage.setItem("studyPlayer", e.target.value); }} aria-label={t("Jugador activo")}>
+                  <option value="">{t("Invitado")}</option>
                   {roster.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
               </label>
             </div>
           )}
-          <div className="row between">
-            <span className={`conn ${connected ? "up" : "down"}`}>{connected ? "conectado" : "sin conexión"}</span>
-            <div className="row">
-              <button className="ghost iconbtn" title={sound ? "Sonido de alertas activado" : "Sonido de alertas silenciado"} aria-label="Sonido de alertas" aria-pressed={sound}
-                      onClick={() => { const v = !sound; setSound(v); localStorage.setItem("sound", v ? "on" : "off"); }}>
-                <Icon name={sound ? "bell" : "bellOff"} size={18} />
-              </button>
-              <button className="ghost iconbtn" title={theme === "dark" ? "Cambiar a tema claro" : "Cambiar a tema oscuro"} aria-label="Cambiar tema" onClick={toggleTheme}>
-                <Icon name={theme === "dark" ? "sun" : "moon"} size={18} />
-              </button>
-            </div>
-          </div>
         </div>
       </aside>
 
       <div className="content">
+        <div className="deskbar">{toolbar}</div>
         <header className="topbar">
-          <button className="ghost iconbtn" onClick={() => setDrawer(true)} aria-label="Abrir menú"><Icon name="menu" /></button>
-          <button className="brand small" onClick={() => go("inicio")}><img className="logo" src={`${import.meta.env.BASE_URL}pieces/wn.svg`} alt="" /><span>Ajedrank</span></button>
-          {auth.user
-            ? <button className="ghost iconbtn" onClick={() => go("perfil")} aria-label="Mi perfil"><Avatar user={auth.user} size={28} /></button>
-            : (auth.auth.google || auth.auth.dev) ? <button className="primary" onClick={goLogin}>Entrar</button>
-            : <span className={`conn ${connected ? "up" : "down"}`}>{connected ? "conectado" : "sin conexión"}</span>}
+          <button className="ghost iconbtn" onClick={() => setDrawer(true)} aria-label={t("Abrir menú")}><Icon name="menu" /></button>
+          <button className="brand small" style={{ marginRight: "auto" }} onClick={() => go("inicio")}><img className="logo" src={`${import.meta.env.BASE_URL}pieces/wn.svg`} alt="" /><span>Ajedrank</span></button>
+          <div className="acctwrap">
+            <button className="ghost iconbtn acctbtn" onClick={() => setAcct(!acct)} aria-label={auth.user ? t("Mi perfil") : t("Iniciar sesión")} aria-expanded={acct} aria-haspopup="menu">
+              {auth.user ? <Avatar user={auth.user} size={30} /> : <Icon name="user" size={22} />}
+              <span className={`statusdot ${connected ? "up" : "down"}`} title={connected ? t("conectado") : t("sin conexión")} />
+            </button>
+            {acct && (
+              <>
+                <div className="acctscrim" onClick={() => setAcct(false)} />
+                <div className="acctmenu" role="menu">
+                  {auth.user ? (
+                    <button role="menuitem" className="acctuser" onClick={() => { setAcct(false); go("perfil"); }}>
+                      <Avatar user={auth.user} size={36} />
+                      <span><b>{auth.user.username}</b><small>{t("Mi perfil")}</small></span>
+                    </button>
+                  ) : (auth.auth.google || auth.auth.dev) ? (
+                    <button role="menuitem" className="primary loginbtn" onClick={() => { setAcct(false); goLogin(); }}><Icon name="user" size={18} /> {t("Iniciar sesión")}</button>
+                  ) : null}
+                  <div className="acctrow"><span className={`conn ${connected ? "up" : "down"}`}>{connected ? t("conectado") : t("sin conexión")}</span></div>
+                  <button role="menuitem" className="acctrow" aria-pressed={sound} onClick={() => { const v = !sound; setSound(v); localStorage.setItem("sound", v ? "on" : "off"); }}>
+                    <Icon name={sound ? "bell" : "bellOff"} size={18} /> <span>{sound ? t("Sonido de alertas activado") : t("Sonido de alertas silenciado")}</span>
+                  </button>
+                  <button role="menuitem" className="acctrow" onClick={toggleTheme}>
+                    <Icon name={theme === "dark" ? "sun" : "moon"} size={18} /> <span>{theme === "dark" ? t("Cambiar a tema claro") : t("Cambiar a tema oscuro")}</span>
+                  </button>
+                  <div className="acctrow"><span>{t("Idioma")}</span><LangSwitch /></div>
+                  {auth.user && <button role="menuitem" className="logoutbtn" onClick={() => { setAcct(false); void auth.logout(); }}><Icon name="logout" size={16} /> {t("Cerrar sesión")}</button>}
+                </div>
+              </>
+            )}
+          </div>
         </header>
         <main>
           {page !== "inicio" && (
@@ -234,13 +266,13 @@ export default function App() {
         </main>
       </div>
 
-      <nav className="tabbar" aria-label="Navegación principal">
+      <nav className="tabbar" aria-label={t("Navegación principal")}>
         {(["inicio", "cpu", "tacticas", "partidas"] as PageKey[]).map((k) => {
           const p = PAGES.find((x) => x.key === k)!;
-          const short = { inicio: "Inicio", cpu: "Jugar", tacticas: "Tácticas", partidas: "Partidas" }[k as "inicio"];
+          const short = { inicio: t("Inicio"), cpu: t("Jugar"), tacticas: t("Tácticas"), partidas: t("Partidas") }[k as "inicio"];
           return <button key={k} className={page === k ? "on" : ""} onClick={() => go(k)}><Icon name={p.icon} /><span>{short}</span></button>;
         })}
-        <button onClick={() => setDrawer(true)}><Icon name="menu" /><span>Menú</span></button>
+        <button onClick={() => setDrawer(true)}><Icon name="menu" /><span>{t("Menú")}</span></button>
       </nav>
     </div>
   );

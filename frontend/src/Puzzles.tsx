@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Chess } from "chess.js";
 import PlayBoard from "./PlayBoard";
 import { api, START_FEN } from "./api";
+import { t, tt } from "./i18n";
 
 interface Puzzle { id: string; fen: string; moves: string[]; rating: number; themes: string[] }
 interface Profile { rating: number; solved: number; failed: number; streak: number; best_streak: number }
@@ -37,7 +38,7 @@ export default function Puzzles({ player }: { player: string }) {
     api<Profile>(`/api/study/profile?player=${encodeURIComponent(player)}`).then(setProfile).catch(() => undefined);
   }, [player]);
   useEffect(loadProfile, [loadProfile]);
-  useEffect(() => { api<{ themes: Theme[] }>("/api/study/puzzles/themes").then((r) => setThemes(r.themes)).catch(() => undefined); }, []);
+  useEffect(() => { api<{ themes: Theme[] }>("/api/study/puzzles/themes").then((r) => setThemes(r.themes.map((x) => ({ ...x, name: t(x.name) })).sort((a, b) => a.name.localeCompare(b.name)))).catch(() => undefined); }, []);
 
   const next = useCallback(() => {
     timers.current.forEach(clearTimeout);
@@ -55,7 +56,7 @@ export default function Puzzles({ player }: { player: string }) {
           setFen(c.fen()); setLast(p.moves[0]); setIdx(1); setState("playing");
         }, 500);
       })
-      .catch((e) => { setError(e.message); setPz(null); });
+      .catch((e) => { setError(tt(e.message)); setPz(null); });
   }, [player, theme]);
   useEffect(() => { next(); return () => timers.current.forEach(clearTimeout); }, [next]);
 
@@ -68,8 +69,8 @@ export default function Puzzles({ player }: { player: string }) {
 
   const finish = (ok: boolean) => {
     setState(ok ? "solved" : "failed");
-    if (ok && flags.current.mistakes === 0 && !flags.current.shown) { setMsg("¡Correcto! Puzzle resuelto."); report(true); }
-    else { setMsg(ok ? "Resuelto, pero con ayuda o con errores." : ""); report(false); }
+    if (ok && flags.current.mistakes === 0 && !flags.current.shown) { setMsg(t("¡Correcto! Puzzle resuelto.")); report(true); }
+    else { setMsg(ok ? t("Resuelto, pero con ayuda o con errores.") : ""); report(false); }
   };
 
   const onMove = (uci: string) => {
@@ -79,7 +80,7 @@ export default function Puzzles({ player }: { player: string }) {
     if (!c) return;
     if (uci !== expected && !c.isCheckmate()) { // cualquier mate también vale
       flags.current.mistakes += 1;
-      setMsg("Esa no es la jugada. Inténtalo de nuevo.");
+      setMsg(t("Esa no es la jugada. Inténtalo de nuevo."));
       report(false);
       return;
     }
@@ -107,11 +108,11 @@ export default function Puzzles({ player }: { player: string }) {
       const c = apply(f, m);
       if (!c) return;
       f = c.fen(); setFen(f); setLast(m);
-      if (i === pz.moves.length - idx - 1) { setState("failed"); setMsg("Esta era la solución."); }
+      if (i === pz.moves.length - idx - 1) { setState("failed"); setMsg(t("Esta era la solución.")); }
     }, 700 * (i + 1)));
   };
 
-  const solver = new Chess(fen).turn() === "w" ? "blancas" : "negras";
+  const whiteToSolve = new Chess(fen).turn() === "w";
   const flipped = pz ? new Chess(pz.fen).turn() === "w" : false; // el rival mueve primero: abajo van las piezas de quien resuelve
   const expected = pz && state === "playing" ? pz.moves[idx] : null;
   const done = state === "solved" || state === "failed";
@@ -121,39 +122,39 @@ export default function Puzzles({ player }: { player: string }) {
       <div className="card boardcard">
         <div className="row between wrap">
           <div className="turn">
-            {state === "loading" ? <b>Cargando puzzle…</b> : state === "playing" ? <><span className={`dot ${solver === "blancas" ? "white" : "black"}`} /> Juegan las <b>{solver}</b>: busca la mejor jugada</> : <b>{state === "solved" ? "¡Resuelto!" : "No esta vez"}</b>}
+            {state === "loading" ? <b>{t("Cargando puzzle…")}</b> : state === "playing" ? <><span className={`dot ${whiteToSolve ? "white" : "black"}`} /> <b>{whiteToSolve ? t("Juegan las blancas") : t("Juegan las negras")}</b>{t(": busca la mejor jugada")}</> : <b>{state === "solved" ? t("¡Resuelto!") : t("No esta vez")}</b>}
           </div>
-          {pz && done && <span className="muted">Dificultad {pz.rating}{delta != null && <b className={delta >= 0 ? "up" : "down"}> {delta >= 0 ? "+" : ""}{delta}</b>}</span>}
+          {pz && done && <span className="muted">{t("Dificultad")} {pz.rating}{delta != null && <b className={delta >= 0 ? "up" : "down"}> {delta >= 0 ? "+" : ""}{delta}</b>}</span>}
         </div>
         <div className="boardwrap">
           <PlayBoard fen={fen} flipped={flipped} enabled={state === "playing"} lastMove={last} marks={hint && expected ? [expected.slice(0, 2)] : []} onMove={onMove} />
         </div>
-        {msg && <p className={state === "solved" && !msg.includes("ayuda") ? "okmsg" : "muted"} role="status">{msg}</p>}
+        {msg && <p className={state === "solved" && msg === t("¡Correcto! Puzzle resuelto.") ? "okmsg" : "muted"} role="status">{msg}</p>}
         {error && <p className="err">{error}</p>}
-        {done && pz && <p className="muted small">Temas: {pz.themes.join(" · ") || "—"}</p>}
+        {done && pz && <p className="muted small">{t("Temas:")} {pz.themes.map((x) => t(x)).join(" · ") || "—"}</p>}
         <div className="row wrap">
-          {state === "playing" && <button onClick={() => setHint(true)} disabled={hint}>Pista</button>}
-          {state === "playing" && <button className="ghost" onClick={showSolution}>Ver solución</button>}
-          <button className={done ? "primary" : "ghost"} onClick={next}>{done ? "Siguiente puzzle" : "Saltar"}</button>
+          {state === "playing" && <button onClick={() => setHint(true)} disabled={hint}>{t("Pista")}</button>}
+          {state === "playing" && <button className="ghost" onClick={showSolution}>{t("Ver solución")}</button>}
+          <button className={done ? "primary" : "ghost"} onClick={next}>{done ? t("Siguiente puzzle") : t("Saltar")}</button>
         </div>
       </div>
       <div className="card">
-        <h3>Tu progreso</h3>
+        <h3>{t("Tu progreso")}</h3>
         {profile ? (
           <div className="stats">
-            <div className="stat"><b>{profile.rating}</b><span>Puntaje</span></div>
-            <div className="stat"><b>{profile.streak}</b><span>Racha</span></div>
-            <div className="stat"><b>{profile.solved}</b><span>Resueltos</span></div>
-            <div className="stat"><b>{profile.failed}</b><span>Fallados</span></div>
+            <div className="stat"><b>{profile.rating}</b><span>{t("Puntaje")}</span></div>
+            <div className="stat"><b>{profile.streak}</b><span>{t("Racha")}</span></div>
+            <div className="stat"><b>{profile.solved}</b><span>{t("Resueltos")}</span></div>
+            <div className="stat"><b>{profile.failed}</b><span>{t("Fallados")}</span></div>
           </div>
-        ) : <p className="muted">Cargando…</p>}
-        <label className="pickcol">Tema
+        ) : <p className="muted">{t("Cargando…")}</p>}
+        <label className="pickcol">{t("Tema")}
           <select value={theme} onChange={(e) => { setTheme(e.target.value); localStorage.setItem("puzzleTheme", e.target.value); }}>
-            <option value="">Todos (según tu nivel)</option>
-            {themes.map((t) => <option key={t.key} value={t.key}>{t.name}</option>)}
+            <option value="">{t("Todos (según tu nivel)")}</option>
+            {themes.map((th) => <option key={th.key} value={th.key}>{th.name}</option>)}
           </select>
         </label>
-        <p className="muted small">Los puzzles se ajustan a tu puntaje: aciertos suben la dificultad, fallos la bajan. Un acierto cuenta solo si no hubo errores ni se usó «Ver solución».</p>
+        <p className="muted small">{t("Los puzzles se ajustan a tu puntaje: aciertos suben la dificultad, fallos la bajan. Un acierto cuenta solo si no hubo errores ni se usó «Ver solución».")}</p>
       </div>
     </div>
   );

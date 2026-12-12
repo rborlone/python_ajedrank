@@ -1,9 +1,10 @@
+import { sanOf, t, tt } from "./i18n";
 import { useCallback, useEffect, useState } from "react";
 import Board from "./Board";
 import { api, START_FEN, useAsync, type PlayerRow } from "./api";
 
 interface Level { level: number; name: string; elo: number }
-interface CpuMove { ply: number; color: "white" | "black"; by: "human" | "cpu"; uci: string; san_es: string }
+interface CpuMove { ply: number; color: "white" | "black"; by: "human" | "cpu"; uci: string; san: string; san_es: string }
 interface CpuState {
   id: string; fen: string; human: "white" | "black"; level: number; level_name: string; elo: number;
   moves: CpuMove[]; turn: "white" | "black"; your_turn: boolean; legal: Record<string, string[]>;
@@ -92,28 +93,28 @@ export default function Cpu() {
   if (!g) {
     return (
       <div className="card" style={{ maxWidth: 520, margin: "0 auto" }}>
-        <h3>Jugar contra la CPU</h3>
-        <p className="muted">Se juega en pantalla, sin cámara ni tablero físico. La CPU es Stockfish con la fuerza que elijas.</p>
-        <label className="pickcol">Nivel
+        <h3>{t("Jugar contra la CPU")}</h3>
+        <p className="muted">{t("Se juega en pantalla, sin cámara ni tablero físico. La CPU es Stockfish con la fuerza que elijas.")}</p>
+        <label className="pickcol">{t("Nivel")}
           <select value={level} onChange={(e) => setLevel(Number(e.target.value))}>
-            {levels.map((l) => <option key={l.level} value={l.level}>{l.name} (~{l.elo})</option>)}
+            {levels.map((l) => <option key={l.level} value={l.level}>{tt(l.name)} (~{l.elo})</option>)}
           </select>
         </label>
-        <label className="pickcol">Quién juega
+        <label className="pickcol">{t("Quién juega")}
           <select value={roster.some((p) => p.id === playerId) ? playerId : ""} onChange={(e) => setPlayerId(e.target.value)}>
-            <option value="">Tú (invitado)</option>
+            <option value="">{t("Tú (invitado)")}</option>
             {roster.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </label>
-        <label className="pickcol">Tu color
+        <label className="pickcol">{t("Tu color")}
           <select value={color} onChange={(e) => setColor(e.target.value)}>
-            <option value="white">Blancas</option>
-            <option value="black">Negras</option>
-            <option value="random">Al azar</option>
+            <option value="white">{t("Blancas")}</option>
+            <option value="black">{t("Negras")}</option>
+            <option value="random">{t("Al azar")}</option>
           </select>
         </label>
-        {error && <p className="muted" role="alert">{error}</p>}
-        <button className="primary" onClick={start} disabled={busy || !levels.length}>{busy ? "Preparando…" : "Empezar partida"}</button>
+        {error && <p className="muted" role="alert">{tt(error)}</p>}
+        <button className="primary" onClick={start} disabled={busy || !levels.length}>{busy ? t("Preparando…") : t("Empezar partida")}</button>
       </div>
     );
   }
@@ -122,7 +123,7 @@ export default function Cpu() {
   const newGame = () => {
     const leave = () => { localStorage.removeItem("cpuGame"); setG(null); setError(null); };
     if (g.over || !g.moves.length) return leave();
-    if (!window.confirm("La partida en curso se guardará como abandonada. ¿Empezar una nueva?")) return;
+    if (!window.confirm(t("La partida en curso se guardará como abandonada. ¿Empezar una nueva?"))) return;
     void run(() => api<CpuState>(`/api/cpu/${g.id}/resign`, "POST")).then((s) => s && leave());
   };
 
@@ -135,8 +136,8 @@ export default function Cpu() {
   }
   const youWon = g.winner === "you";
   const headline = g.over
-    ? g.winner === "draw" ? `Tablas (${g.termination})` : `${youWon ? "¡Ganaste!" : "Ganó la CPU"} (${g.termination})`
-    : g.cpu_pending ? "La CPU está pensando…" : g.your_turn ? "Tu turno" : "Turno de la CPU";
+    ? g.winner === "draw" ? t("Tablas ({reason})", { reason: tt(g.termination) }) : t("{who} ({reason})", { who: youWon ? t("¡Ganaste!") : t("Ganó la CPU"), reason: tt(g.termination) })
+    : g.cpu_pending ? t("La CPU está pensando…") : g.your_turn ? t("Tu turno") : t("Turno de la CPU");
 
   return (
     <div className="live">
@@ -144,9 +145,9 @@ export default function Cpu() {
         <div className="row between">
           <div className="turn">
             {!g.over && <span className={`dot ${g.turn}`} />} <b>{headline}</b>
-            {g.check && !g.over && <span className="tag danger">¡Jaque!</span>}
+            {g.check && !g.over && <span className="tag danger">{t("¡Jaque!")}</span>}
           </div>
-          <span className="muted">Tú: {g.human === "white" ? "⚪ blancas" : "⚫ negras"} · CPU {g.level_name} (~{g.elo})</span>
+          <span className="muted">{g.human === "white" ? t("Tú: ⚪ blancas") : t("Tú: ⚫ negras")} · {t("CPU {level} (~{elo})", { level: tt(g.level_name), elo: g.elo })}</span>
         </div>
         <div className="boardwrap">
           <Board
@@ -164,30 +165,30 @@ export default function Cpu() {
         </div>
         {promo && (
           <div className="row wrap">
-            <span className="muted">Coronar en:</span>
+            <span className="muted">{t("Coronar en:")}</span>
             {promo.opts.map((o) => <button key={o} onClick={() => send(promo.from + o)}>{PROMO[o[2]] ?? o[2]}</button>)}
-            <button className="ghost" onClick={() => setPromo(null)}>Cancelar</button>
+            <button className="ghost" onClick={() => setPromo(null)}>{t("Cancelar")}</button>
           </div>
         )}
-        {error && <p className="muted" role="alert">{error}</p>}
+        {error && <p className="muted" role="alert">{tt(error)}</p>}
       </div>
       <div className="card">
-        <h3>Jugadas</h3>
-        {rows.length === 0 ? <p className="muted">Aún no hay jugadas.</p> : (
+        <h3>{t("Jugadas")}</h3>
+        {rows.length === 0 ? <p className="muted">{t("Aún no hay jugadas.")}</p> : (
           <div className="movelist">
             {rows.map((r) => (
               <div className="mrow" key={r.n}>
                 <span className="muted">{r.n}.</span>
-                <span className="mv">{r.w?.san_es ?? "…"}</span>
-                <span className="mv">{r.b?.san_es ?? ""}</span>
+                <span className="mv">{r.w ? sanOf(r.w.san, r.w.san_es) : "…"}</span>
+                <span className="mv">{r.b ? sanOf(r.b.san, r.b.san_es) : ""}</span>
               </div>
             ))}
           </div>
         )}
         <div className="row wrap">
-          {!g.over && <button onClick={() => act("undo")} disabled={busy || !g.moves.some((m) => m.by === "human")}>Deshacer</button>}
-          {!g.over && <button className="ghost" onClick={() => window.confirm("¿Rendirte?") && act("resign")} disabled={busy}>Rendirse</button>}
-          <button className={g.over ? "primary" : "ghost"} onClick={newGame} disabled={busy}>Nueva partida</button>
+          {!g.over && <button onClick={() => act("undo")} disabled={busy || !g.moves.some((m) => m.by === "human")}>{t("Deshacer")}</button>}
+          {!g.over && <button className="ghost" onClick={() => window.confirm(t("¿Rendirte?")) && act("resign")} disabled={busy}>{t("Rendirse")}</button>}
+          <button className={g.over ? "primary" : "ghost"} onClick={newGame} disabled={busy}>{t("Nueva partida")}</button>
         </div>
       </div>
     </div>

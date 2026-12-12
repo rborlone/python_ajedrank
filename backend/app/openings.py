@@ -95,6 +95,20 @@ def _load() -> dict[str, tuple[str, str]]:
     return book
 
 
+_ES_TO_EN: dict[str, str] | None = None
+
+
+def names_es_to_en() -> dict[str, str]:
+    """Nombre en español -> nombre original (inglés) de todas las aperturas; lo usa el cliente en inglés."""
+    global _ES_TO_EN
+    if _ES_TO_EN is None:
+        out: dict[str, str] = {}
+        for _eco, en in _load().values():
+            out.setdefault(translate(en), en)
+        _ES_TO_EN = out
+    return _ES_TO_EN
+
+
 def identify(ucis: list[str]) -> dict | None:
     """Apertura más específica alcanzada en las jugadas dadas, o None si no coincide con ninguna."""
     book = _load()

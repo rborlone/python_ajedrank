@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Chess } from "chess.js";
 import Board, { type Arrow } from "./Board";
+import { t } from "./i18n";
 
-const PROMO: Record<string, string> = { q: "Dama", r: "Torre", b: "Alfil", n: "Caballo" };
+const PROMO: Record<string, string> = { q: t("Dama"), r: t("Torre"), b: t("Alfil"), n: t("Caballo") };
 
 /** Tablero jugable: valida las jugadas con chess.js (clic o arrastre) y avisa con la jugada en formato uci. */
 export default function PlayBoard({
@@ -52,9 +53,9 @@ export default function PlayBoard({
       />
       {promo && (
         <div className="row wrap">
-          <span className="muted">Coronar en:</span>
+          <span className="muted">{t("Coronar en:")}</span>
           {promo.opts.map((o) => <button key={o} onClick={() => { setPromo(null); onMove?.(promo.from + o); }}>{PROMO[o[2]] ?? o[2]}</button>)}
-          <button className="ghost" onClick={() => setPromo(null)}>Cancelar</button>
+          <button className="ghost" onClick={() => setPromo(null)}>{t("Cancelar")}</button>
         </div>
       )}
     </>

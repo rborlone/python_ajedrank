@@ -1,3 +1,4 @@
+import { sanOf, t, tt } from "./i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import PlayBoard from "./PlayBoard";
 import Icon from "./icons";
@@ -44,6 +45,7 @@ function useNow(active: boolean) {
   return performance.now();
 }
 
+const san = (m: MatchState["moves"][0]) => sanOf((m as { san?: string }).san ?? m.san_es, m.san_es);
 function copy(text: string) { void navigator.clipboard?.writeText(text); }
 
 export default function Match({ id, publicBase, go, onOpenGame, onBack }: {
@@ -58,8 +60,8 @@ export default function Match({ id, publicBase, go, onOpenGame, onBack }: {
   const lastOver = useRef(false);
   useEffect(() => { if (s?.over && !lastOver.current) setError(null); lastOver.current = !!s?.over; }, [s?.over, setError]);
 
-  if (err && !s) return <div className="card"><p className="err">{err}</p><button onClick={onBack}>Volver</button></div>;
-  if (!s) return <p className="muted">Conectando con la partida…</p>;
+  if (err && !s) return <div className="card"><p className="err">{tt(err)}</p><button onClick={onBack}>{t("Volver")}</button></div>;
+  if (!s) return <p className="muted">{t("Conectando con la partida…")}</p>;
 
   const post = (what: string, body: object = {}) => run(() => api<MatchState>(`/api/online/${id}/${what}`, "POST", { token, ...body }));
   const act = (what: string, body: object = {}) => { void post(what, body).then((st) => st && apply(st)); };
@@ -78,9 +80,9 @@ export default function Match({ id, publicBase, go, onOpenGame, onBack }: {
   };
   const face = (c: Color) => {
     const p = s.players[c];
-    const name = p?.name ?? "Esperando rival…";
+    const name = p?.name ?? t("Esperando rival…");
     const clk = s.clock ? <ClockFace color={c} name={name} ms={ms(c)} active={!!s.clock.running && s.clock.turn === c} /> : null;
-    return clk ?? <div className="pstrip"><span className="who"><i className={`dot ${c}`} />{name}</span>{playing && s.turn === c && <span className="tag good">su turno</span>}</div>;
+    return clk ?? <div className="pstrip"><span className="who"><i className={`dot ${c}`} />{name}</span>{playing && s.turn === c && <span className="tag good">{t("su turno")}</span>}</div>;
   };
   const link = `${publicBase}/#/versus/join/${s.code}`;
 
@@ -88,28 +90,28 @@ export default function Match({ id, publicBase, go, onOpenGame, onBack }: {
   if (s.status === "open") {
     return (
       <div className="card waiting">
-        <h3>Esperando a tu rival</h3>
-        <p className="muted">Comparte el enlace o el código. La partida empieza cuando alguien acepte.</p>
-        <div className="codebig" aria-label="Código de la partida">{s.code}</div>
+        <h3>{t("Esperando a tu rival")}</h3>
+        <p className="muted">{t("Comparte el enlace o el código. La partida empieza cuando alguien acepte.")}</p>
+        <div className="codebig" aria-label={t("Código de la partida")}>{s.code}</div>
         <div className="row wrap">
-          <input readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Enlace de la partida" style={{ flex: 1, minWidth: 220 }} />
-          <button onClick={() => copy(link)}><Icon name="copy" size={16} /> Copiar enlace</button>
-          <button onClick={() => copy(s.code)}>Copiar código</button>
+          <input readOnly value={link} onFocus={(e) => e.target.select()} aria-label={t("Enlace de la partida")} style={{ flex: 1, minWidth: 220 }} />
+          <button onClick={() => copy(link)}><Icon name="copy" size={16} /> {t("Copiar enlace")}</button>
+          <button onClick={() => copy(s.code)}>{t("Copiar código")}</button>
         </div>
         <p className="muted small">
-          Juegas con {s.host_color === "white" ? "blancas" : "negras"} · {clockText(s.clock_cfg)} · {s.ranked ? "ranked" : "amistosa"}
-          {s.series.best_of > 1 && ` · mejor de ${s.series.best_of}`}{s.public && " · visible en el lobby"}{s.to && " · desafío directo"}
+          {s.host_color === "white" ? t("Juegas con blancas") : t("Juegas con negras")} · {clockText(s.clock_cfg)} · {s.ranked ? "ranked" : t("amistosa")}
+          {s.series.best_of > 1 && ` · ${t("mejor de {n}", { n: s.series.best_of })}`}{s.public && ` · ${t("visible en el lobby")}`}{s.to && ` · ${t("desafío directo")}`}
         </p>
-        {error && <p className="err">{error}</p>}
+        {error && <p className="err">{tt(error)}</p>}
         <div className="row">
-          <button onClick={() => { void post("cancel").then((st) => { if (st) onBack(); }); }} disabled={busy}>Cancelar desafío</button>
-          <button className="ghost" onClick={onBack}>Seguir navegando</button>
+          <button onClick={() => { void post("cancel").then((st) => { if (st) onBack(); }); }} disabled={busy}>{t("Cancelar desafío")}</button>
+          <button className="ghost" onClick={onBack}>{t("Seguir navegando")}</button>
         </div>
       </div>
     );
   }
   if (s.status === "cancelled") {
-    return <div className="card"><p>Esta partida fue cancelada.</p><button onClick={onBack}>Volver</button></div>;
+    return <div className="card"><p>{t("Esta partida fue cancelada.")}</p><button onClick={onBack}>{t("Volver")}</button></div>;
   }
 
   const rows: { n: number; w?: MatchState["moves"][0]; b?: MatchState["moves"][0] }[] = [];
@@ -120,12 +122,12 @@ export default function Match({ id, publicBase, go, onOpenGame, onBack }: {
   }
   const winnerName = s.result === "1-0" ? s.players.white?.name : s.result === "0-1" ? s.players.black?.name : null;
   const headline = s.over
-    ? s.result === "1/2-1/2" ? `Tablas (${s.termination})` : `Ganó ${winnerName} (${s.termination})`
-    : myTurn ? (local ? `Juegan las ${s.turn === "white" ? "blancas" : "negras"}` : "Tu turno") : mine ? "Turno del rival" : `Juegan las ${s.turn === "white" ? "blancas" : "negras"}`;
+    ? s.result === "1/2-1/2" ? t("Tablas ({reason})", { reason: tt(s.termination) }) : t("Ganó {name} ({reason})", { name: winnerName ?? "", reason: tt(s.termination) })
+    : myTurn ? (local ? (s.turn === "white" ? t("Juegan las blancas") : t("Juegan las negras")) : t("Tu turno")) : mine ? t("Turno del rival") : s.turn === "white" ? t("Juegan las blancas") : t("Juegan las negras");
   const offer = s.draw_offer;
   const offerForMe = offer && (local || mine === (offer === "white" ? "black" : "white"));
   const sr = s.series;
-  const nextLabel = sr.over ? "Revancha (nuevo match)" : `Siguiente partida (${sr.game + 1}/${sr.best_of})`;
+  const nextLabel = sr.over ? t("Revancha (nuevo match)") : t("Siguiente partida ({n}/{total})", { n: sr.game + 1, total: sr.best_of });
   const ranksNote = s.ranked && s.over && !!s.moves.length;
 
   return (
@@ -134,38 +136,38 @@ export default function Match({ id, publicBase, go, onOpenGame, onBack }: {
         <div className="row between">
           <b>{headline}</b>
           <span className="muted small">
-            {s.mode === "local" ? "Mismo PC" : `Código ${s.code}`} · {clockText(s.clock_cfg)}{s.ranked && <span className="tag ranked">ranked</span>}
+            {s.mode === "local" ? t("Mismo PC") : t("Código {code}", { code: s.code })} · {clockText(s.clock_cfg)}{s.ranked && <span className="tag ranked">ranked</span>}
           </span>
         </div>
         {sr.best_of > 1 && (
-          <div className="seriesbar" aria-label="Marcador del match">
-            <span>{sr.host}</span><span className="muted small">Match al mejor de {sr.best_of} · partida {sr.game}</span><span>{sr.guest ?? "—"}: {sr.score.guest}</span>
+          <div className="seriesbar" aria-label={t("Marcador del match")}>
+            <span>{sr.host}</span><span className="muted small">{t("Match al mejor de {n} · partida {game}", { n: sr.best_of, game: sr.game })}</span><span>{sr.guest ?? "—"}: {sr.score.guest}</span>
           </div>
         )}
         {face(top)}
         <PlayBoard fen={s.fen} flipped={bottom === "black"} enabled={myTurn && !busy} lastMove={s.last_uci}
           onMove={myTurn ? (uci) => act("move", { uci }) : undefined} />
         {face(bottom)}
-        {error && <p className="err" role="alert">{error}</p>}
+        {error && <p className="err" role="alert">{tt(error)}</p>}
       </div>
       <div className="card side">
-        <h3>Jugadas</h3>
+        <h3>{t("Jugadas")}</h3>
         <div className="movelist">
-          {rows.length === 0 ? <p className="muted small">Aún no hay jugadas.</p> : rows.map((r) => (
-            <div key={r.n} className="mrow"><span className="muted">{r.n}.</span><span>{r.w?.san_es ?? "…"}</span><span>{r.b?.san_es ?? ""}</span></div>
+          {rows.length === 0 ? <p className="muted small">{t("Aún no hay jugadas.")}</p> : rows.map((r) => (
+            <div key={r.n} className="mrow"><span className="muted">{r.n}.</span><span>{r.w ? san(r.w) : "…"}</span><span>{r.b ? san(r.b) : ""}</span></div>
           ))}
         </div>
         {offer && playing && (
           <div className="offer" role="status">
             {offerForMe ? (
               <>
-                <b>{local ? `Las ${offer === "white" ? "blancas ofrecen" : "negras ofrecen"} tablas` : "Tu rival ofrece tablas"}</b>
+                <b>{local ? (offer === "white" ? t("Las blancas ofrecen tablas") : t("Las negras ofrecen tablas")) : t("Tu rival ofrece tablas")}</b>
                 <div className="row">
-                  <button className="primary" disabled={busy} onClick={() => act("draw", { action: "accept" })}>Aceptar</button>
-                  <button disabled={busy} onClick={() => act("draw", { action: "decline" })}>Rechazar</button>
+                  <button className="primary" disabled={busy} onClick={() => act("draw", { action: "accept" })}>{t("Aceptar")}</button>
+                  <button disabled={busy} onClick={() => act("draw", { action: "decline" })}>{t("Rechazar")}</button>
                 </div>
               </>
-            ) : <span className="muted small">Ofreciste tablas. Esperando respuesta…</span>}
+            ) : <span className="muted small">{t("Ofreciste tablas. Esperando respuesta…")}</span>}
           </div>
         )}
         {playing && token && (
@@ -173,34 +175,34 @@ export default function Match({ id, publicBase, go, onOpenGame, onBack }: {
             {local ? (
               (["white", "black"] as Color[]).map((c) => (
                 <span key={c} className="row">
-                  <button disabled={busy} onClick={() => act("draw", { color: c })}>Tablas ({c === "white" ? "B" : "N"})</button>
-                  <button disabled={busy} onClick={() => window.confirm(`¿Rinden las ${c === "white" ? "blancas" : "negras"}?`) && act("resign", { color: c })}>Rendir ({c === "white" ? "B" : "N"})</button>
+                  <button disabled={busy} onClick={() => act("draw", { color: c })}>{t("Tablas")} ({c === "white" ? t("B") : t("N")})</button>
+                  <button disabled={busy} onClick={() => window.confirm(c === "white" ? t("¿Rinden las blancas?") : t("¿Rinden las negras?")) && act("resign", { color: c })}>{t("Rendir")} ({c === "white" ? t("B") : t("N")})</button>
                 </span>
               ))
             ) : (
               <>
-                <button disabled={busy || !!offer} onClick={() => act("draw")}>Ofrecer tablas</button>
-                <button disabled={busy} onClick={() => window.confirm("¿Seguro que quieres rendirte?") && act("resign")}>Rendirse</button>
+                <button disabled={busy || !!offer} onClick={() => act("draw")}>{t("Ofrecer tablas")}</button>
+                <button disabled={busy} onClick={() => window.confirm(t("¿Seguro que quieres rendirte?")) && act("resign")}>{t("Rendirse")}</button>
               </>
             )}
-            {s.can_abort && <button className="ghost" disabled={busy} onClick={() => window.confirm("La partida se cancela y no se guarda. ¿Seguro?") && act("abort")}>Cancelar partida</button>}
+            {s.can_abort && <button className="ghost" disabled={busy} onClick={() => window.confirm(t("La partida se cancela y no se guarda. ¿Seguro?")) && act("abort")}>{t("Cancelar partida")}</button>}
           </div>
         )}
         {s.over && (
           <div className="overbox">
             <b>{headline}</b>
-            <span className="muted small">{resultText(s.result)}{ranksNote && " · el ELO ya se actualizó"}</span>
+            <span className="muted small">{tt(resultText(s.result))}{ranksNote && ` · ${t("el ELO ya se actualizó")}`}</span>
             <div className="row wrap">
               {token && (s.next_id
-                ? <button className="primary" onClick={goNext}>Ir a la siguiente partida</button>
+                ? <button className="primary" onClick={goNext}>{t("Ir a la siguiente partida")}</button>
                 : <button className="primary" disabled={busy} onClick={goNext}>{nextLabel}</button>)}
-              {s.moves.length > 0 && onOpenGame && <button onClick={() => onOpenGame(s.id)}>Ver y analizar</button>}
-              <button className="ghost" onClick={onBack}>Salir</button>
+              {s.moves.length > 0 && onOpenGame && <button onClick={() => onOpenGame(s.id)}>{t("Ver y analizar")}</button>}
+              <button className="ghost" onClick={onBack}>{t("Salir")}</button>
             </div>
           </div>
         )}
-        {!token && <p className="muted small">Estás mirando esta partida.</p>}
-        <div className="row"><button className="ghost" onClick={() => setFlip((f) => !f)} title="Girar el tablero">⇅ Girar tablero</button></div>
+        {!token && <p className="muted small">{t("Estás mirando esta partida.")}</p>}
+        <div className="row"><button className="ghost" onClick={() => setFlip((f) => !f)} title={t("Girar el tablero")}>⇅ {t("Girar tablero")}</button></div>
       </div>
     </div>
   );

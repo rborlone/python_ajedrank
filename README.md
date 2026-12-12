@@ -152,6 +152,21 @@ cuando termines.
 Límites: las partidas online en curso viven en la memoria del servidor (si lo reinicias se pierden las que no habían terminado);
 las terminadas quedan en el historial. No hay cuentas ni contraseñas: no compartas el enlace con quien no quieras que juegue.
 
+## Idiomas (español / inglés)
+
+La interfaz está en **español** e **inglés**. El idioma se elige con el selector **ES | EN** (en el menú lateral, en la pantalla de inicio de sesión
+y en la vista de visitante); por defecto se usa el del navegador y se recuerda la elección. También se traducen las lecciones, las partidas clásicas,
+el repertorio, los nombres de las aperturas, los mensajes de error del servidor y los avisos de la cámara. En inglés las jugadas se escriben con
+la notación inglesa (Nf3) y en español con la española (Cf3).
+
+Para agregar o corregir textos:
+- En el código el texto original es el español y se usa como clave: `t("Iniciar sesión")`, con variables `t("Hola, {name}", { name })`;
+  lo que llega del servidor se traduce con `tt(mensaje)`. Una misma palabra con sentidos distintos se separa con contexto: `t("Inicio|jugadas")`.
+- El inglés está en `frontend/src/en/*.ts` (cada archivo es un diccionario `"español": "English"`). Si falta una clave se muestra el español.
+- `python3 frontend/scripts/check_i18n.py` avisa de los textos que aún no tienen traducción.
+- Los contenidos largos van en `backend/app/data/*.en.json` (misma estructura que los `.json` en español) y el servidor elige uno según la cabecera `x-lang`.
+- Para sumar otro idioma: agregarlo a `LANGS` en `frontend/src/i18n.ts`, crear sus diccionarios y sus `*.xx.json`.
+
 ## Cuentas con Google
 
 Cada persona puede registrarse con su cuenta de Google. Tiene su **perfil** (nombre de usuario, foto, país y descripción),

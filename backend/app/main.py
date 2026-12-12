@@ -458,8 +458,8 @@ async def ws(sock: WebSocket):
 # --------------------------------------------------------------------------- #
 puzzles = study.Puzzles()
 study_store = study.StudyStore(DATA_DIR)
-_lessons = study.load_json("lessons.json")
-_classics: list[dict] | None = None
+_lessons = study.load_json("lessons.json")  # solo para validar ids; el contenido se sirve con study.load_lang
+_classics: dict[str, list[dict]] = {}
 
 
 def _who(player: str | None) -> str:
@@ -529,28 +529,34 @@ def study_result(body: PuzzleResultBody):
     return study_store.puzzle_result(_who(body.player), p, body.solved)
 
 
+@app.get("/api/i18n/openings")
+def i18n_openings():
+    """Tabla nombre en español -> nombre en inglés de las aperturas (para la interfaz en inglés)."""
+    return openings.names_es_to_en()
+
+
 @app.get("/api/study/classics")
-def study_classics():
-    global _classics
-    if _classics is None:
-        _classics = study.classic_games()
-    return {"games": [{k: v for k, v in g.items() if k not in ("moves", "notes")} | {"plies": len(g["moves"])} for g in _classics]}
+def study_classics(request: Request):
+    lang = study.lang_of(request)
+    if lang not in _classics:
+        _classics[lang] = study.classic_games(lang)
+    return {"games": [{k: v for k, v in g.items() if k not in ("moves", "notes")} | {"plies": len(g["moves"])} for g in _classics[lang]]}
 
 
 @app.get("/api/study/classics/{gid}")
-def study_classic(gid: str):
-    global _classics
-    if _classics is None:
-        _classics = study.classic_games()
-    g = next((g for g in _classics if g["id"] == gid), None)
+def study_classic(gid: str, request: Request):
+    lang = study.lang_of(request)
+    if lang not in _classics:
+        _classics[lang] = study.classic_games(lang)
+    g = next((g for g in _classics[lang] if g["id"] == gid), None)
     if not g:
         raise HTTPException(status_code=404, detail="Partida no encontrada.")
     return g
 
 
 @app.get("/api/study/lessons")
-def study_lessons(player: str | None = None):
-    return {"lessons": _lessons, "progress": study_store.get(_who(player))["lessons"]}
+def study_lessons(request: Request, player: str | None = None):
+    return {"lessons": study.load_lang("lessons.json", study.lang_of(request)), "progress": study_store.get(_who(player))["lessons"]}
 
 
 @app.post("/api/study/lessons/{lid}/progress")
@@ -561,32 +567,32 @@ def study_lesson_progress(lid: str, body: LessonBody):
 
 
 _tree: study.OpeningTree | None = None
-_rep: list[dict] | None = None
+_rep: dict[str, list[dict]] = {}
 
 
 @app.get("/api/study/openings/explore")
-def study_openings_explore(moves: str = ""):
+def study_openings_explore(request: Request, moves: str = ""):
     global _tree
     if _tree is None:
         _tree = study.OpeningTree()
-    return _tree.explore([m for m in moves.split(",") if m])
+    return _tree.explore([m for m in moves.split(",") if m], study.lang_of(request))
 
 
 @app.get("/api/study/openings/repertoire")
-def study_repertoire():
-    global _rep
-    if _rep is None:
-        _rep = study.repertoire()
+def study_repertoire(request: Request):
+    lang = study.lang_of(request)
+    if lang not in _rep:
+        _rep[lang] = study.repertoire(lang)
     keys = ("id", "name", "eco", "side", "level", "style", "summary")
-    return {"openings": [{k: o[k] for k in keys} | {"plies": len(o["moves"]), "traps": len(o["traps"])} for o in _rep]}
+    return {"openings": [{k: o[k] for k in keys} | {"plies": len(o["moves"]), "traps": len(o["traps"])} for o in _rep[lang]]}
 
 
 @app.get("/api/study/openings/repertoire/{oid}")
-def study_repertoire_one(oid: str):
-    global _rep
-    if _rep is None:
-        _rep = study.repertoire()
-    o = next((o for o in _rep if o["id"] == oid), None)
+def study_repertoire_one(oid: str, request: Request):
+    lang = study.lang_of(request)
+    if lang not in _rep:
+        _rep[lang] = study.repertoire(lang)
+    o = next((o for o in _rep[lang] if o["id"] == oid), None)
     if not o:
         raise HTTPException(status_code=404, detail="Apertura no encontrada.")
     return o

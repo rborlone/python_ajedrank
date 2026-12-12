@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { getLang, t, tt } from "./i18n";
 
 export type Color = "white" | "black";
 
@@ -190,7 +191,7 @@ export const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0
 export async function api<T = unknown>(path: string, method = "GET", body?: unknown): Promise<T> {
   const res = await fetch(path, {
     method,
-    headers: body ? { "content-type": "application/json" } : undefined,
+    headers: { "x-lang": getLang(), ...(body ? { "content-type": "application/json" } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   if (!res.ok) {
@@ -201,7 +202,7 @@ export async function api<T = unknown>(path: string, method = "GET", body?: unkn
     } catch {
       /* sin cuerpo JSON */
     }
-    throw new Error(detail);
+    throw new Error(tt(detail));
   }
   return res.json() as Promise<T>;
 }
@@ -323,7 +324,7 @@ export function fmtTime(sec: number): string {
 }
 
 export function resultText(r: string): string {
-  return r === "1-0" ? "Ganan blancas" : r === "0-1" ? "Ganan negras" : r === "1/2-1/2" ? "Tablas" : "Sin terminar";
+  return r === "1-0" ? t("Ganan blancas") : r === "0-1" ? t("Ganan negras") : r === "1/2-1/2" ? t("Tablas") : t("Sin terminar");
 }
 
 /** Probabilidad de ganar de las blancas (0-100) para una evaluación. */
@@ -346,11 +347,11 @@ export function evalLabel(ev: Eval | null | undefined): string {
 }
 
 export const CLASS_TEXT: Record<MoveClass, string> = {
-  best: "Mejor jugada",
-  good: "Buena jugada",
-  inaccuracy: "Imprecisión",
-  mistake: "Error",
-  blunder: "Error grave",
+  best: t("Mejor jugada"),
+  good: t("Buena jugada"),
+  inaccuracy: t("Imprecisión"),
+  mistake: t("Error"),
+  blunder: t("Error grave"),
 };
 export const CLASS_MARK: Partial<Record<MoveClass, string>> = { inaccuracy: "?!", mistake: "?", blunder: "??" };
 
@@ -410,5 +411,5 @@ export const vsTokens = {
 };
 
 export function clockText(c: [number, number] | null | undefined): string {
-  return c ? `${Math.round(c[0] / 60 * 10) / 10}+${Math.round(c[1])}` : "sin reloj";
+  return c ? `${Math.round(c[0] / 60 * 10) / 10}+${Math.round(c[1])}` : t("sin reloj");
 }
