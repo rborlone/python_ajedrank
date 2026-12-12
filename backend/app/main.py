@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import os
 from contextlib import asynccontextmanager
+from datetime import datetime
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
@@ -447,6 +448,14 @@ def study_next(player: str | None = None, theme: str | None = None):
     p = puzzles.pick(study_store.get(who)["rating"], theme or None, study_store.seen(who))
     if not p:
         raise HTTPException(status_code=404, detail="No hay puzzles con ese filtro.")
+    return puzzles.public(p)
+
+
+@app.get("/api/study/puzzles/daily")
+def study_daily():
+    p = puzzles.daily(datetime.now().strftime("%Y-%m-%d"))
+    if not p:
+        raise HTTPException(status_code=404, detail="No hay puzzles.")
     return puzzles.public(p)
 
 

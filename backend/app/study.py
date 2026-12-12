@@ -277,6 +277,13 @@ class Puzzles:
                 return random.choice(pool)
         return None
 
+    def daily(self, today: str) -> dict | None:
+        """Puzzle del día: el mismo para todos durante el día (suave: 900-1600, con tema reconocible)."""
+        pool = [r for r in self.rows if 900 <= r["rating"] <= 1600 and any(t in THEMES_ES and t not in ("advantage", "crushing", "equality") for t in r["themes"])]
+        if not pool:
+            return None
+        return random.Random(today).choice(pool)
+
     @staticmethod
     def public(r: dict) -> dict:
         return {"id": r["id"], "fen": r["fen"], "moves": r["moves"], "rating": r["rating"],
