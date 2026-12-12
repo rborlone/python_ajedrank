@@ -3,6 +3,9 @@
 Detecta con una cámara USB cenital las jugadas de una partida de ajedrez sobre un **tablero físico**,
 las valida con las reglas del ajedrez y las muestra en una web en directo, con registro, alertas e historial.
 
+Además, **sin necesidad de cámara**, permite jugar contra la CPU (Stockfish) y estudiar: tácticas, aperturas,
+partidas clásicas, lecciones para aprender y un tablero de análisis que explica las jugadas.
+
 ## Cómo se ve
 
 Partida con reloj que terminó por bandera (las blancas se quedaron sin tiempo) y el panel de la cámara con el tablero detectado:
@@ -10,6 +13,14 @@ Partida con reloj que terminó por bandera (las blancas se quedaron sin tiempo) 
 ![Partida con reloj terminada por tiempo agotado](docs/screenshots/reloj-tiempo-agotado.jpg)
 
 ![Panel de la cámara con el tablero detectado](docs/screenshots/camara-tablero.jpg)
+
+Sin cámara: partida contra la CPU (con clic o arrastrando), explorador de aperturas y entrenamiento de tácticas.
+
+![Partida contra la CPU](docs/screenshots/vs-cpu.jpg)
+
+![Explorador de aperturas](docs/screenshots/aperturas.jpg)
+
+![Entrenamiento de tácticas](docs/screenshots/tacticas.jpg)
 
 ## Qué hace
 
@@ -27,11 +38,22 @@ Partida con reloj que terminó por bandera (las blancas se quedaron sin tiempo) 
   racha y precisión media; cada perfil muestra la evolución del ELO, enfrentamientos directos y aperturas. Las partidas
   marcadas como **ranked** (entre dos jugadores registrados) mueven el ELO (inicio 1200, K=32, K=16 desde 2000); las
   demás son amistosas y solo cuentan en las estadísticas. El ELO no se guarda: se recalcula desde las partidas.
-- **Vs CPU** (sin cámara): juega en pantalla contra Stockfish con 7 niveles (de ~800 a máximo), clic o arrastrando.
-  Las partidas se guardan en el historial marcadas como «Vs CPU» (nunca mueven el ELO) y se analizan al terminar.
-- **Estudio**: tácticas (7.610 puzzles de Lichess con puntaje propio, temas y rachas), aperturas (explorador del
-  árbol de teoría, repertorio de 14 aperturas con trampas y entrenador de líneas), 9 partidas clásicas comentadas,
-  13 lecciones para aprender ajedrez y un tablero de análisis que explica por qué una jugada es buena o mala.
+- **Vs CPU** (sin cámara): juega en pantalla contra Stockfish con 7 niveles (Principiante ~800 a Máximo), con clic o
+  arrastrando, y con deshacer y rendirse. Los niveles Principiante y Fácil usan poca profundidad y alguna jugada al azar
+  (Stockfish no baja de ~1320 ELO); del nivel Club en adelante se usa la fuerza limitada real del motor. Las partidas
+  se guardan en el historial marcadas como «Vs CPU» (nunca mueven el ELO), se pueden retomar tras reiniciar el
+  servidor y se analizan solas al terminar. El historial distingue «Humano» y «Vs CPU» y se puede filtrar.
+- **Estudio** (sin cámara; el análisis y las explicaciones necesitan Stockfish):
+  - **Tácticas**: 7.610 puzzles de Lichess (los más jugados de cada nivel, de 400 a 2800) con puntaje Elo propio por
+    jugador, rachas y 43 temas en español (mate en 1, horquilla, clavada…). El puzzle se adapta a tu puntaje.
+  - **Aperturas**: *explorador* del árbol de teoría (~3.800 líneas, con nombre y ECO), *repertorio* de 14 aperturas con
+    ideas, plan, comentarios y trampas, y *entrenador* donde juegas la línea contra el libro y te avisa si te sales.
+  - **Partidas clásicas**: 9 partidas comentadas (la Ópera, la Inmortal, Byrne–Fischer, Deep Blue–Kasparov…) con barra
+    de evaluación, flecha de mejor jugada y explicación de cualquier jugada.
+  - **Aprender ajedrez**: 13 lecciones para principiantes (piezas, peones, jaque mate, enroque, trampas…) con ejercicios
+    en el tablero; el avance se guarda.
+  - **Tablero de análisis**: juega cualquier posición o carga un PGN/FEN y explica en español por qué una jugada es
+    buena o mala (material, mates, mejor alternativa).
 - **Historial**: cada partida se guarda con una captura de cámara por jugada; se puede repetir paso a paso y exportar a PGN.
 
 ## Cómo funciona la visión
@@ -43,11 +65,11 @@ los píxeles, rozar o torcer una pieza no cuenta como moverla.
 
 ## Requisitos
 
-- Linux con cámara USB compatible con V4L2 (una cámara solo puede usarla un programa a la vez: cierra el navegador u otras apps que la tengan abierta).
+- Linux. Para el modo con cámara: cámara USB compatible con V4L2 (una cámara solo puede usarla un programa a la vez: cierra el navegador u otras apps que la tengan abierta).
 - Python 3.11+ y Node 20+ con npm.
-- Un tablero con borde de color rojo, visto desde arriba y completo en la imagen.
-- **Opcional**: [Stockfish](https://stockfishchess.org) para el análisis de partidas. Debe estar en el `PATH`
-  (Fedora: `sudo dnf install stockfish` · Debian/Ubuntu: `sudo apt install stockfish`). Sin él, todo funciona salvo el análisis.
+- Solo para el modo con cámara: un tablero con borde de color rojo, visto desde arriba y completo en la imagen.
+- **Opcional**: [Stockfish](https://stockfishchess.org) para el análisis de partidas, jugar contra la CPU y las explicaciones del estudio. Debe estar en el `PATH`
+  (Fedora: `sudo dnf install stockfish` · Debian/Ubuntu: `sudo apt install stockfish`). Sin él, la detección con cámara funciona igual, pero no hay análisis ni Vs CPU.
 
 ## Puesta en marcha desde cero
 
@@ -89,6 +111,25 @@ Para desarrollar el frontend con recarga en caliente: `npm run dev` en `frontend
 Al terminar la partida se analiza con Stockfish (si está instalado); en **Historial** puedes repetirla jugada a jugada con la evaluación.
 
 La primera partida usa solo la posición inicial para entrenar; el reconocimiento mejora a medida que juegas más.
+
+**Sin cámara**: en **Vs CPU** elige nivel, color y jugador y pulsa **Empezar partida**. En **Estudio** elige la sección;
+si te registras en «Jugadores» puedes elegir «Estudiando como» para que el puntaje de tácticas y el avance de las
+lecciones se guarden a tu nombre (como invitado también se guardan, juntos).
+
+## Datos de estudio
+
+Los datos están en `backend/app/data/` (≈1 MB) y se regeneran con los scripts de `backend/tools/` (usa el venv):
+
+| Script | Qué genera |
+|---|---|
+| `make_classics.py` | `classics.json`: partidas clásicas; valida que cada jugada sea legal y que los mates lo sean |
+| `make_lessons.py` | `lessons.json`: lecciones; valida posiciones, respuestas aceptadas y los «mate en 1» |
+| `make_repertoire.py` | `repertoire.json`: repertorio de aperturas y trampas; valida líneas y que las notas coincidan con su jugada |
+| `build_puzzles.py` | `puzzles.csv`: muestra de la base de puzzles de Lichess (`zstd -dc lichess_db_puzzle.csv.zst \| python tools/build_puzzles.py > app/data/puzzles.csv`) |
+
+El progreso de estudio (`study.json`) se guarda junto a las partidas, en `AJEDRANK_DATA`, y no se sube a git.
+Los textos de partidas, lecciones y repertorio están escritos a mano: si encuentras un dato o comentario erróneo, se
+corrige en el script correspondiente y se regenera.
 
 ## Pruebas
 
