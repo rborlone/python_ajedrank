@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import Icon from "./icons";
 import { Profile } from "./Players";
-import type { Auth, User } from "./auth";
+import { returnTo, type Auth, type User } from "./auth";
 import { api, useAsync, type PlayerRow } from "./api";
 
 /** Bandera a partir del código de país de dos letras (🇨🇱). */
@@ -21,10 +21,10 @@ export function LoginCard({ auth, remote = false, note }: { auth: Auth; remote?:
   const dev = auth.auth.dev && !remote; // el acceso de desarrollo solo existe en el equipo del anfitrión
   const none = !auth.auth.google && !dev;
   return (
-    <div className="card logincard">
-      <h3>Inicia sesión</h3>
-      <p className="muted">{note ?? "Con una cuenta tienes tu perfil, tu ELO y tu historial, y puedes jugar partidas ranked."}</p>
-      {auth.auth.google && <button className="primary gbtn" onClick={auth.login}><span className="g">G</span> Continuar con Google</button>}
+    <div className={note === "" ? "logincard flat" : "card logincard"}>
+      {note !== "" && <><h3>Inicia sesión</h3>
+      <p className="muted">{note ?? "Con una cuenta tienes tu perfil, tu ELO y tu historial, y puedes jugar partidas ranked."}</p></>}
+      {auth.auth.google && <button className="primary gbtn" onClick={() => auth.login()}><span className="g">G</span> Continuar con Google</button>}
       {dev && (
         <div className="notice">
           <b>Modo desarrollo</b> (sin Google): entra con cualquier correo.
@@ -36,6 +36,23 @@ export function LoginCard({ auth, remote = false, note }: { auth: Auth; remote?:
         </div>
       )}
       {none && <p className="warn">El inicio de sesión con Google aún no está configurado en este servidor (faltan GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET).</p>}
+    </div>
+  );
+}
+
+/** Pantalla completa de inicio de sesión (sin menú). */
+export function LoginScreen({ auth, remote, onGuest }: { auth: Auth; remote: boolean; onGuest: () => void }) {
+  useEffect(() => { if (auth.user) location.href = returnTo(); }, [auth.user]);
+  return (
+    <div className="loginpage">
+      <div className="loginbox">
+        <div className="loginbrand"><img className="logo" src={`${import.meta.env.BASE_URL}pieces/wn.svg`} alt="" /><span>Ajedrank</span></div>
+        <h1>Inicia sesión</h1>
+        <p className="muted">Entra con tu cuenta para guardar tu perfil, tu ELO y tu historial, y jugar partidas ranked.</p>
+        <LoginCard auth={auth} remote={remote} note="" />
+        <button className="ghost" onClick={onGuest}>Seguir como invitado</button>
+        <p className="muted small">Solo usamos tu correo, tu nombre y tu foto de Google para crear tu perfil. Puedes borrar tu cuenta cuando quieras.</p>
+      </div>
     </div>
   );
 }

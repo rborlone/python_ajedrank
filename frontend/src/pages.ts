@@ -1,6 +1,6 @@
 import type { IconName } from "./icons";
 
-export type PageKey = "inicio" | "camara" | "cpu" | "versus" | "tacticas" | "aperturas" | "clasicas" | "lecciones" | "analisis" | "partidas" | "jugadores" | "perfil";
+export type PageKey = "inicio" | "camara" | "cpu" | "versus" | "tacticas" | "aperturas" | "clasicas" | "lecciones" | "analisis" | "partidas" | "jugadores" | "perfil" | "login";
 
 export interface PageInfo { key: PageKey; label: string; icon: IconName; group: string; title: string; desc: string }
 

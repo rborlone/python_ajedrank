@@ -7,8 +7,8 @@ import Live from "./Live";
 import Players from "./Players";
 import Study from "./Study";
 import Versus from "./Versus";
-import Perfil, { Avatar } from "./Perfil";
-import { useAuth } from "./auth";
+import Perfil, { Avatar, LoginScreen } from "./Perfil";
+import { goLogin, returnTo, useAuth } from "./auth";
 import { PAGES, STUDY_PAGES, type PageKey } from "./pages";
 import { api, useLive, type LogEntry, type PlayerRow } from "./api";
 
@@ -35,7 +35,7 @@ function useBeep(enabled: boolean) {
   }, [enabled]);
 }
 
-const KEYS = PAGES.map((p) => p.key);
+const KEYS: PageKey[] = [...PAGES.map((p) => p.key), "login"];
 const parseHash = (): { key: PageKey; sub: string } => {
   const [k, ...rest] = location.hash.replace(/^#\//, "").split("/");
   return { key: KEYS.includes(k as PageKey) ? (k as PageKey) : "inicio", sub: rest.join("/") };
@@ -105,7 +105,7 @@ export default function App() {
   useEffect(() => { if (incoming > prevIncoming.current) beep(); prevIncoming.current = incoming; }, [incoming, beep]);
 
   const alert = status?.tracker?.alert;
-  const info = PAGES.find((p) => p.key === page)!;
+  const info = PAGES.find((p) => p.key === page) ?? PAGES[0];
   const playing = status?.mode === "playing";
   useEffect(() => {
     document.title = alert ? `⚠ ${alert.message.slice(0, 40)} — Ajedrank` : page === "inicio" ? "Ajedrank" : `${info.title} — Ajedrank`;
@@ -115,7 +115,7 @@ export default function App() {
   const item = (k: PageKey) => {
     const p = PAGES.find((x) => x.key === k)!;
     return (
-      <button key={k} className={`navitem ${page === k ? "on" : ""}`} onClick={() => go(k)} aria-current={page === k ? "page" : undefined}>
+      <button key={k} className={`navitem ${page === k ? "on" : ""}`} onClick={() => (k === "perfil" && !auth.user ? goLogin() : go(k))} aria-current={page === k ? "page" : undefined}>
         {k === "perfil" && auth.user ? <Avatar user={auth.user} size={20} /> : <Icon name={p.icon} />}
         <span>{k === "perfil" ? (auth.user ? auth.user.username : "Iniciar sesión") : p.label}</span>
         {k === "camara" && playing && <span className="livedot" title="Partida en curso" />}
@@ -125,6 +125,9 @@ export default function App() {
   };
 
   if (remote === null) return <p className="muted" style={{ padding: 24 }}>Cargando…</p>;
+  if (page === "login") {
+    return <LoginScreen auth={auth} remote={remote} onGuest={() => { const r = returnTo(); if (r === "/") goHash(remote ? "#/versus" : "#/inicio"); else location.href = r; }} />;
+  }
   if (remote) {
     // Visitante desde fuera de este equipo (por el túnel): solo puede jugar partidas online.
     return (
@@ -133,7 +136,7 @@ export default function App() {
           <button className="brand small" onClick={() => goHash("#/versus")}><img className="logo" src={`${import.meta.env.BASE_URL}pieces/wn.svg`} alt="" /><span>Ajedrank</span></button>
           <span className="row">
             <button className={page !== "perfil" ? "on" : "ghost"} onClick={() => goHash("#/versus")}>Jugar</button>
-            <button className={page === "perfil" ? "on" : "ghost"} onClick={() => goHash("#/perfil")}>
+            <button className={page === "perfil" ? "on" : "ghost"} onClick={() => (auth.user ? goHash("#/perfil") : goLogin())}>
               {auth.user ? <><Avatar user={auth.user} size={20} /> {auth.user.username}</> : "Iniciar sesión"}
             </button>
             {auth.user && <button className="ghost" onClick={() => void auth.logout()}>Cerrar sesión</button>}
@@ -145,7 +148,7 @@ export default function App() {
               <div className="pagehead"><h2>Jugar online</h2><p>Acepta un desafío con un código o enlace, o abre una partida en el lobby.</p></div>
               {!auth.user && auth.ready && (auth.auth.google || auth.auth.dev) && (
                 <p className="notice"><span>Entra con tu cuenta para jugar partidas <b>ranked</b> y tener tu perfil y tu ELO. También puedes jugar como invitado.</span>
-                  <button className="primary" onClick={auth.login}>Iniciar sesión</button></p>
+                  <button className="primary" onClick={goLogin}>Iniciar sesión</button></p>
               )}
               <Versus remote me={meRow} players={[]} sub={page === "versus" ? sub : ""} go={goHash} />
             </>
@@ -180,7 +183,7 @@ export default function App() {
           ) : (
             <div className="acct">
               {(auth.auth.google || auth.auth.dev) && (
-                <button className="primary loginbtn" onClick={() => (auth.auth.google ? auth.login() : go("perfil"))}><Icon name="user" size={18} /> Iniciar sesión</button>
+                <button className="primary loginbtn" onClick={goLogin}><Icon name="user" size={18} /> Iniciar sesión</button>
               )}
               <label className="whoami">
                 <span className="navtitle">Jugador</span>
@@ -212,7 +215,7 @@ export default function App() {
           <button className="brand small" onClick={() => go("inicio")}><img className="logo" src={`${import.meta.env.BASE_URL}pieces/wn.svg`} alt="" /><span>Ajedrank</span></button>
           {auth.user
             ? <button className="ghost iconbtn" onClick={() => go("perfil")} aria-label="Mi perfil"><Avatar user={auth.user} size={28} /></button>
-            : (auth.auth.google || auth.auth.dev) ? <button className="primary" onClick={() => (auth.auth.google ? auth.login() : go("perfil"))}>Entrar</button>
+            : (auth.auth.google || auth.auth.dev) ? <button className="primary" onClick={goLogin}>Entrar</button>
             : <span className={`conn ${connected ? "up" : "down"}`}>{connected ? "conectado" : "sin conexión"}</span>}
         </header>
         <main>
