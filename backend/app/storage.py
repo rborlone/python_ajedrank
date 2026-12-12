@@ -1,19 +1,20 @@
-"""Persistencia de partidas: una carpeta por partida con game.json y capturas JPEG."""
+"""Persistencia de partidas: SQLite para el registro de cada partida y archivos JPEG para las capturas de la cámara."""
 from __future__ import annotations
 
 import io
 import json
-import os
 import re
 import shutil
-import threading
 from datetime import datetime
 from pathlib import Path
 
 import chess
 import chess.pgn
+from sqlalchemy import delete, select
+from sqlalchemy.dialects.sqlite import insert
 
-from . import openings
+from . import db as db_mod, openings
+from .db import games
 
 _ID_RE = re.compile(r"^[0-9]{8}-[0-9]{6}(-[0-9]+)?$")
 _SNAP_RE = re.compile(r"^(snap|alert)_[0-9]+\.jpg$")
@@ -27,32 +28,78 @@ def valid_snap(name: str) -> bool:
     return bool(_SNAP_RE.match(name))
 
 
+def summarize(rec: dict) -> dict:
+    """Lo que muestra el historial de una partida (sin sus jugadas ni su registro)."""
+    r = dict(rec)
+    if "opening" not in r:
+        openings.annotate_game(r)  # partidas antiguas, guardadas antes de reconocer aperturas
+    return {
+        "id": r["id"],
+        "started_at": r.get("started_at"),
+        "ended_at": r.get("ended_at"),
+        "result": r.get("result", "*"),
+        "termination": r.get("termination"),
+        "white": r.get("white", ""),
+        "black": r.get("black", ""),
+        "white_id": r.get("white_id"),
+        "black_id": r.get("black_id"),
+        "ranked": bool(r.get("ranked")),
+        "vs": r.get("vs", "human"),  # "human" (tablero físico), "cpu", "local" u "online"
+        "cpu": r.get("cpu"),
+        "opening": r.get("opening"),
+        "clock": r.get("clock"),
+        "accuracy": (r.get("analysis") or {}).get("accuracy"),
+        "moves": len(r.get("moves", [])),
+        "alerts": sum(1 for e in r.get("log", []) if e.get("type") == "alert"),
+    }
+
+
+def game_row(rec: dict) -> dict:
+    """Fila de la tabla `games` para una partida."""
+    sm = summarize(rec)
+    return {
+        "id": rec["id"], "started_at": rec.get("started_at"), "vs": sm["vs"], "ranked": sm["ranked"],
+        "white_id": rec.get("white_id"), "black_id": rec.get("black_id"), "result": sm["result"],
+        "summary": json.dumps(sm, ensure_ascii=False), "data": json.dumps(rec, ensure_ascii=False),
+    }
+
+
 class Storage:
+    """Partidas en SQLite (tabla `games`); las capturas de la cámara siguen en `<carpeta>/<id>/snap_N.jpg`."""
+
     def __init__(self, root: Path):
         self.root = Path(root)
         self.root.mkdir(parents=True, exist_ok=True)
-        self._lock = threading.Lock()
+        self.db = db_mod.open_db(self.root)
+
+    def _exists(self, gid: str) -> bool:
+        if (self.root / gid).exists():
+            return True
+        with self.db.engine.connect() as c:
+            return c.execute(select(games.c.id).where(games.c.id == gid)).first() is not None
 
     def new_id(self) -> str:
         base = datetime.now().strftime("%Y%m%d-%H%M%S")
         gid, n = base, 1
-        while (self.root / gid).exists():
+        while self._exists(gid):
             n += 1
             gid = f"{base}-{n}"
         return gid
 
     def path(self, game_id: str) -> Path:
+        """Carpeta de capturas de la partida."""
         if not valid_id(game_id):
             raise ValueError("id de partida inválido")
         return self.root / game_id
 
     def save(self, rec: dict) -> None:
-        d = self.path(rec["id"])
-        d.mkdir(parents=True, exist_ok=True)
-        tmp = d / "game.json.tmp"
-        with self._lock:
-            tmp.write_text(json.dumps(rec, ensure_ascii=False, indent=1), encoding="utf-8")
-            os.replace(tmp, d / "game.json")
+        if not valid_id(rec["id"]):
+            raise ValueError("id de partida inválido")
+        row = game_row(rec)
+        stmt = insert(games).values(**row)
+        stmt = stmt.on_conflict_do_update(index_elements=[games.c.id], set_={k: v for k, v in row.items() if k != "id"})
+        with self.db.engine.begin() as c:
+            c.execute(stmt)
 
     def save_image(self, game_id: str, name: str, jpeg: bytes) -> None:
         if not valid_snap(name):
@@ -62,50 +109,27 @@ class Storage:
         (d / name).write_bytes(jpeg)
 
     def load(self, game_id: str) -> dict | None:
-        f = self.path(game_id) / "game.json"
-        if not f.exists():
-            return None
-        return json.loads(f.read_text(encoding="utf-8"))
+        if not valid_id(game_id):
+            raise ValueError("id de partida inválido")
+        with self.db.engine.connect() as c:
+            data = c.execute(select(games.c.data).where(games.c.id == game_id)).scalar()
+        return json.loads(data) if data else None
 
     def list(self) -> list[dict]:
-        out = []
-        for d in sorted(self.root.iterdir(), reverse=True):
-            f = d / "game.json"
-            if not (d.is_dir() and valid_id(d.name) and f.exists()):
-                continue
-            try:
-                r = json.loads(f.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                continue
-            if "opening" not in r:
-                openings.annotate_game(r)  # partidas antiguas, guardadas antes de reconocer aperturas
-            out.append({
-                "id": r["id"],
-                "started_at": r.get("started_at"),
-                "ended_at": r.get("ended_at"),
-                "result": r.get("result", "*"),
-                "termination": r.get("termination"),
-                "white": r.get("white", ""),
-                "black": r.get("black", ""),
-                "white_id": r.get("white_id"),
-                "black_id": r.get("black_id"),
-                "ranked": bool(r.get("ranked")),
-                "vs": r.get("vs", "human"),  # "human" (tablero físico) o "cpu"
-                "cpu": r.get("cpu"),
-                "opening": r.get("opening"),
-                "clock": r.get("clock"),
-                "accuracy": (r.get("analysis") or {}).get("accuracy"),
-                "moves": len(r.get("moves", [])),
-                "alerts": sum(1 for e in r.get("log", []) if e.get("type") == "alert"),
-            })
-        return out
+        with self.db.engine.connect() as c:
+            rows = c.execute(select(games.c.summary).order_by(games.c.id.desc())).scalars().all()
+        return [json.loads(r) for r in rows]
 
     def delete(self, game_id: str) -> bool:
+        if not valid_id(game_id):
+            raise ValueError("id de partida inválido")
+        with self.db.engine.begin() as c:
+            found = c.execute(delete(games).where(games.c.id == game_id)).rowcount > 0
         d = self.path(game_id)
-        if not d.exists():
-            return False
-        shutil.rmtree(d)
-        return True
+        if d.exists():
+            shutil.rmtree(d)
+            found = True
+        return found
 
 
 def to_pgn(rec: dict) -> str:

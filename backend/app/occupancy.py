@@ -117,16 +117,28 @@ def fit(samples: list[tuple[np.ndarray, list[int]]], n_aug: int = 3, seed: int =
     return OccupancyModel(clf)
 
 
-def samples_from_games(root: Path) -> list[tuple[np.ndarray, list[int]]]:
+def samples_from_games(root: Path, load=None) -> list[tuple[np.ndarray, list[int]]]:
+    """Muestras (captura, ocupación) de las partidas guardadas. `load(id)` devuelve el registro de una partida
+    (SQLite); sin él, se leen los game.json de cada carpeta (formato antiguo)."""
     out = []
     for gdir in sorted(glob.glob(str(root / "*"))):
-        f = os.path.join(gdir, "game.json")
-        if not os.path.exists(f):
-            continue
-        try:
-            g = json.load(open(f, encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
+        if load is not None:
+            if not os.path.isdir(gdir) or not glob.glob(os.path.join(gdir, "snap_*.jpg")):
+                continue
+            try:
+                g = load(os.path.basename(gdir))
+            except ValueError:
+                continue
+            if not g:
+                continue
+        else:
+            f = os.path.join(gdir, "game.json")
+            if not os.path.exists(f):
+                continue
+            try:
+                g = json.load(open(f, encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
         for snap in sorted(glob.glob(os.path.join(gdir, "snap_*.jpg"))):
             try:
                 k = int(os.path.basename(snap)[5:-4])

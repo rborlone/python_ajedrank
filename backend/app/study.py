@@ -1,7 +1,7 @@
 """Apartado de estudio: tácticas (puzzles), partidas clásicas, lecciones y explicación de jugadas.
 
 Los puzzles vienen de la base abierta de Lichess (licencia CC0), recortada por `tools/build_puzzles.py`.
-El progreso de cada persona (puntaje de tácticas, rachas, lecciones) se guarda en `study.json`.
+El progreso de cada persona (puntaje de tácticas, rachas, lecciones) se guarda en la tabla `study_profiles` de SQLite.
 """
 from __future__ import annotations
 
@@ -17,8 +17,11 @@ from pathlib import Path
 
 import chess
 import chess.engine
+from sqlalchemy import select
+from sqlalchemy.dialects.sqlite import insert
 
-from . import analysis
+from . import analysis, db as db_mod
+from .db import study_profiles
 from .tracker import san_es
 
 DATA = Path(__file__).resolve().parent / "data"
@@ -294,20 +297,26 @@ class Puzzles:
 # Progreso de estudio (por jugador registrado o «invitado»)
 # --------------------------------------------------------------------------- #
 class StudyStore:
+    """Progreso de estudio por jugador (tabla `study_profiles` de SQLite; «guest» para los invitados)."""
+
     def __init__(self, root: Path) -> None:
-        self.file = Path(root) / "study.json"
+        self.db = db_mod.open_db(root)
         self._lock = threading.Lock()
         self._data: dict = {"profiles": {}}
-        if self.file.exists():
-            try:
-                self._data = json.loads(self.file.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                pass
+        with self.db.engine.connect() as c:
+            for r in c.execute(select(study_profiles)).mappings():
+                try:
+                    self._data["profiles"][r["key"]] = json.loads(r["data"])
+                except ValueError:
+                    pass
 
-    def _save(self) -> None:
-        tmp = self.file.with_suffix(".tmp")
-        tmp.write_text(json.dumps(self._data, ensure_ascii=False, indent=1), encoding="utf-8")
-        tmp.replace(self.file)
+    def _save(self, key: str = "") -> None:
+        """Guarda el perfil modificado (solo ese)."""
+        key = key or GUEST
+        row = {"key": key, "data": json.dumps(self._data["profiles"][key], ensure_ascii=False)}
+        stmt = insert(study_profiles).values(**row).on_conflict_do_update(index_elements=[study_profiles.c.key], set_={"data": row["data"]})
+        with self.db.engine.begin() as c:
+            c.execute(stmt)
 
     def _profile(self, key: str) -> dict:
         return self._data["profiles"].setdefault(key or GUEST, {
@@ -341,7 +350,7 @@ class StudyStore:
             p["recent"].append({"id": puzzle["id"], "solved": solved, "rating": puzzle["rating"], "after": after,
                                 "date": datetime.now().isoformat(timespec="seconds")})
             p["recent"] = p["recent"][-400:]
-            self._save()
+            self._save(key)
             return {"before": before, "after": after, "delta": after - before, "streak": p["streak"]}
 
     def lesson_progress(self, key: str, lesson: str, step: int, done: bool) -> dict:
@@ -349,7 +358,7 @@ class StudyStore:
             ls = self._profile(key)["lessons"]
             cur = ls.get(lesson, {"step": 0, "done": False})
             ls[lesson] = {"step": max(cur["step"], step), "done": cur["done"] or done}
-            self._save()
+            self._save(key)
             return ls[lesson]
 
 

@@ -152,6 +152,19 @@ cuando termines.
 Límites: las partidas online en curso viven en la memoria del servidor (si lo reinicias se pierden las que no habían terminado);
 las terminadas quedan en el historial. No hay cuentas ni contraseñas: no compartas el enlace con quien no quieras que juegue.
 
+## Dónde se guardan los datos
+
+Todo vive en `AJEDRANK_DATA` (por defecto `backend/data/games/`) y no se sube a git:
+
+- **`ajedrank.db`** (SQLite, vía SQLAlchemy): las partidas (con jugadas, reloj, análisis y resultado), los jugadores
+  registrados y el progreso de estudio (puntaje de tácticas y lecciones). El ELO no se guarda: se recalcula desde las partidas ranked.
+- **`<id de partida>/snap_N.jpg`**: las capturas de la cámara de cada jugada (siguen siendo archivos).
+
+Si vienes de una versión anterior, la primera vez que arranca el servidor **importa solo** los `game.json`, `players.json` y
+`study.json` antiguos a la base de datos (y no los modifica ni los borra, por si quieres volver atrás). Para hacer una copia de
+seguridad copia la carpeta completa; con el servidor apagado basta el archivo `ajedrank.db` (si está encendido, copia también
+`ajedrank.db-wal`). Pasar a PostgreSQL más adelante solo exige cambiar la URL de conexión en `backend/app/db.py`.
+
 ## Datos de estudio
 
 Los datos están en `backend/app/data/` (≈1 MB) y se regeneran con los scripts de `backend/tools/` (usa el venv):
@@ -163,13 +176,13 @@ Los datos están en `backend/app/data/` (≈1 MB) y se regeneran con los scripts
 | `make_repertoire.py` | `repertoire.json`: repertorio de aperturas y trampas; valida líneas y que las notas coincidan con su jugada |
 | `build_puzzles.py` | `puzzles.csv`: muestra de la base de puzzles de Lichess (`zstd -dc lichess_db_puzzle.csv.zst \| python tools/build_puzzles.py > app/data/puzzles.csv`) |
 
-El progreso de estudio (`study.json`) se guarda junto a las partidas, en `AJEDRANK_DATA`, y no se sube a git.
+
 Los textos de partidas, lecciones y repertorio están escritos a mano: si encuentras un dato o comentario erróneo, se
 corrige en el script correspondiente y se regenera.
 
 ## Pruebas
 
-`backend/tests/test_players.py` prueba jugadores y ELO y `backend/tests/test_versus.py` las partidas contra otra persona (reloj, tablas, matches, ranked), ambos sin necesitar cámara ni datos. `backend/tests/` contiene además pruebas sintéticas (`run_synth.py`) y una validación con partidas reales
+`backend/tests/test_players.py` prueba jugadores y ELO `backend/tests/test_versus.py` las partidas contra otra persona (reloj, tablas, matches, ranked) y `backend/tests/test_db.py` la base de datos (importación de archivos antiguos, persistencia, escrituras simultáneas), todos sin necesitar cámara ni datos. `backend/tests/` contiene además pruebas sintéticas (`run_synth.py`) y una validación con partidas reales
 (`real_replay.py`). Ambas necesitan datos propios que no se incluyen por privacidad: una captura de la posición
 inicial en `backend/samples/inicio2.jpg` y partidas guardadas en `backend/data/games/`.
 
