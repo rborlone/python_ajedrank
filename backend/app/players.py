@@ -98,6 +98,15 @@ class PlayerStore:
             self._save()
             return dict(p)
 
+    def anonymize(self, pid: str) -> None:
+        """Quita el nombre y los alias de un jugador (al borrar su cuenta); sus partidas se conservan sin identificarlo."""
+        with self._lock:
+            p = next((p for p in self._players if p["id"] == pid), None)
+            if p is None:
+                raise PlayerError("Jugador no encontrado.")
+            p["name"], p["aliases"] = f"Jugador eliminado {pid}", []
+            self._save()
+
     def delete(self, pid: str) -> None:
         with self._lock:
             if not any(p["id"] == pid for p in self._players):

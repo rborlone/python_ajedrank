@@ -304,3 +304,16 @@ ol.rank li.me { box-shadow: inset 3px 0 0 var(--accent); } .rank .pos { width: 2
 .remoteshell .topbar { margin: 0 0 12px; position: static; border-radius: 12px; }
 @media (max-width: 960px) { .vsgrid, .match { grid-template-columns: 1fr; } }
 @media (max-width: 480px) { .grid2 { grid-template-columns: 1fr; } .codebig { font-size: 30px; } }
+
+/* ===== Cuentas y perfil ===== */
+.avatar { border-radius: 50%; object-fit: cover; flex: none; vertical-align: middle; }
+.avatar.ph { display: inline-grid; place-items: center; background: var(--grad); color: #06241a; font-weight: 700; }
+.perfil { display: flex; flex-direction: column; gap: 16px; }
+.ident { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; } .ident .idtext { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 2px; }
+.ident .pname { margin: 0; } .bio { margin: 6px 0 0; }
+.logincard { max-width: 520px; margin: 0 auto; }
+.gbtn { display: inline-flex; align-items: center; gap: 10px; align-self: flex-start; } .gbtn .g { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #fff; color: #4285f4; font-weight: 800; font-size: 13px; }
+.card textarea { background: var(--inp); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; width: 100%; resize: vertical; font: inherit; color: inherit; }
+.ok { color: var(--ok); font-weight: 600; } .danger-zone { border-color: rgba(251,113,133,.35); }
+.remoteshell .topbar .row button { padding: 6px 12px; display: inline-flex; align-items: center; gap: 6px; } .remoteshell .topbar .row button.on { background: var(--card2); }
+.notice { align-items: flex-start; } p.notice { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 0 12px; }

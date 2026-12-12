@@ -13,9 +13,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, PlainTextResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+from starlette.middleware.sessions import SessionMiddleware
 
 from .camera import list_cameras
-from . import cpu as cpu_mod, openings, players as pl, study, versus as vs_mod
+from . import accounts as acc_mod, cpu as cpu_mod, openings, players as pl, study, versus as vs_mod
 from .session import Session, SessionError
 from .storage import Storage, to_pgn, valid_id, valid_snap
 
@@ -49,7 +50,7 @@ app = FastAPI(title="Ajedrank", lifespan=lifespan)
 # --------------------------------------------------------------------------- #
 _LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "[::1]"}
 _PROXY_HEADERS = {b"x-forwarded-for", b"x-forwarded-host", b"forwarded", b"cf-connecting-ip", b"cf-ray", b"x-real-ip"}
-_REMOTE_OPEN = ("/api/online",)
+_REMOTE_OPEN = ("/api/online", "/api/me")
 _REMOTE_BLOCKED = ("/api", "/ws", "/video", "/docs", "/redoc", "/openapi.json")
 
 
@@ -98,6 +99,13 @@ app.add_middleware(
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
     allow_methods=["*"],
     allow_headers=["*"],
+)
+
+
+AJEDRANK_HTTPS = os.environ.get("AJEDRANK_HTTPS", "") in ("1", "true", "yes")  # cookie solo por https (producción)
+app.add_middleware(
+    SessionMiddleware, secret_key=acc_mod.load_secret(DATA_DIR), session_cookie="ajedrank_session",
+    same_site="lax", https_only=AJEDRANK_HTTPS, max_age=30 * 24 * 3600,
 )
 
 
@@ -671,6 +679,156 @@ def cpu_resign(gid: str):
 
 
 # --------------------------------------------------------------------------- #
+# Cuentas: inicio de sesión con Google (OAuth2 / OpenID Connect) y perfil
+# --------------------------------------------------------------------------- #
+from authlib.integrations.starlette_client import OAuth, OAuthError  # noqa: E402
+from fastapi.responses import JSONResponse, RedirectResponse  # noqa: E402
+
+users = acc_mod.UserStore(player_store.db, player_store, has_games=lambda pid: bool(pl.player_games(pid, player_store.list(), storage.list())))
+GOOGLE_ID, GOOGLE_SECRET = os.environ.get("GOOGLE_CLIENT_ID", ""), os.environ.get("GOOGLE_CLIENT_SECRET", "")
+PUBLIC_URL = os.environ.get("AJEDRANK_PUBLIC_URL", "").rstrip("/")  # p. ej. https://ajedrank.midominio.com
+DEV_LOGIN = os.environ.get("AJEDRANK_DEV_LOGIN", "") in ("1", "true", "yes")  # solo para desarrollo: entrar sin Google
+oauth = OAuth()
+if GOOGLE_ID and GOOGLE_SECRET:
+    oauth.register(
+        "google", client_id=GOOGLE_ID, client_secret=GOOGLE_SECRET,
+        server_metadata_url="https://accounts.google.com/.well-known/openid-configuration",
+        client_kwargs={"scope": "openid email profile"},
+    )
+
+
+def current_user(request: Request) -> dict | None:
+    uid = request.session.get("uid") if "session" in request.scope else None
+    return users.get(uid) if uid else None
+
+
+def _safe_next(n: str | None) -> str:
+    return n if n and n.startswith("/") and not n.startswith("//") and "\\" not in n else "/"
+
+
+def _auth_info() -> dict:
+    return {"google": bool(GOOGLE_ID and GOOGLE_SECRET), "dev": DEV_LOGIN}
+
+
+@app.get("/auth/google/login")
+async def auth_google_login(request: Request, next: str = "/"):
+    if not hasattr(oauth, "google"):
+        raise HTTPException(status_code=503, detail="El inicio de sesión con Google no está configurado en este servidor.")
+    request.session["next"] = _safe_next(next)
+    redirect_uri = f"{PUBLIC_URL}/auth/google/callback" if PUBLIC_URL else str(request.url_for("auth_google_callback"))
+    return await oauth.google.authorize_redirect(request, redirect_uri)
+
+
+@app.get("/auth/google/callback", name="auth_google_callback")
+async def auth_google_callback(request: Request):
+    if not hasattr(oauth, "google"):
+        raise HTTPException(status_code=503, detail="El inicio de sesión con Google no está configurado en este servidor.")
+    try:
+        token = await oauth.google.authorize_access_token(request)
+    except OAuthError as e:
+        raise HTTPException(status_code=400, detail=f"No se pudo iniciar sesión con Google ({e.error}).") from e
+    info = token.get("userinfo") or {}
+    if not info.get("email_verified", False):
+        raise HTTPException(status_code=400, detail="Tu cuenta de Google no tiene el correo verificado.")
+    try:
+        u = await run_in_threadpool(users.login, str(info.get("sub", "")), str(info.get("email", "")), str(info.get("name", "")), info.get("picture"))
+    except acc_mod.AccountError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    nxt = _safe_next(request.session.pop("next", "/"))
+    request.session.clear()  # sesión nueva al entrar (evita fijación de sesión)
+    request.session["uid"] = u["id"]
+    return RedirectResponse(nxt, status_code=303)
+
+
+class DevLoginBody(BaseModel):
+    email: str
+    name: str = ""
+
+
+@app.post("/auth/dev")
+def auth_dev(body: DevLoginBody, request: Request):
+    """Entrar sin Google, solo si AJEDRANK_DEV_LOGIN=1 y desde este mismo equipo (para probar la interfaz)."""
+    if not DEV_LOGIN or _remote(request):
+        raise HTTPException(status_code=404)
+    try:
+        u = users.login("dev:" + body.email.strip().lower(), body.email.strip().lower(), body.name.strip())
+    except acc_mod.AccountError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    request.session.clear()
+    request.session["uid"] = u["id"]
+    return {"user": users.public(u, own=True)}
+
+
+@app.post("/auth/logout")
+def auth_logout(request: Request):
+    request.session.clear()
+    return {"ok": True}
+
+
+@app.get("/api/me")
+def me_get(request: Request):
+    u = current_user(request)
+    return {"user": users.public(u, own=True) if u else None, "auth": _auth_info()}
+
+
+class MeBody(BaseModel):
+    username: str | None = None
+    bio: str | None = None
+    country: str | None = None
+
+
+def _need_user(request: Request) -> dict:
+    u = current_user(request)
+    if not u:
+        raise HTTPException(status_code=401, detail="Inicia sesión.")
+    return u
+
+
+@app.patch("/api/me")
+def me_update(body: MeBody, request: Request):
+    u = _need_user(request)
+    try:
+        return {"user": users.public(users.update(u["id"], body.username, body.bio, body.country), own=True)}
+    except acc_mod.AccountError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+
+
+@app.delete("/api/me")
+def me_delete(request: Request):
+    u = _need_user(request)
+    cur = session.game()
+    if cur and session.mode == "playing" and u["player_id"] in (cur.get("white_id"), cur.get("black_id")):
+        raise HTTPException(status_code=400, detail="Estás en la partida en curso.")
+    users.delete(u["id"])
+    request.session.clear()
+    return {"ok": True}
+
+
+@app.get("/api/me/profile")
+def me_profile(request: Request):
+    """Estadísticas del jugador de la cuenta (lo mismo que ve cualquiera en «Jugadores», pero accesible desde fuera)."""
+    u = _need_user(request)
+    games, plist = _all_games(), player_store.list()
+    return {"user": users.public(u, own=True), **pl.detail(u["player_id"], plist, games, pl.compute(plist, games))}
+
+
+class ClaimBody(BaseModel):
+    player_id: str
+
+
+@app.post("/api/me/claim")
+def me_claim(body: ClaimBody, request: Request):
+    """Asocia un jugador que ya existía a tu cuenta. Solo desde el equipo del anfitrión o siendo administrador."""
+    u = _need_user(request)
+    if _remote(request) and not u.get("is_admin"):
+        raise HTTPException(status_code=403, detail="Solo el anfitrión puede reclamar jugadores existentes.")
+    try:
+        return {"user": users.public(users.claim(u["id"], body.player_id), own=True)}
+    except acc_mod.AccountError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+
+
+# --------------------------------------------------------------------------- #
 # Jugar contra otra persona: en el mismo PC o por internet (enlace, código y lobby)
 # --------------------------------------------------------------------------- #
 versus = vs_mod.VersusManager(storage)
@@ -717,9 +875,15 @@ def _vs_err(e: Exception) -> HTTPException:
     return HTTPException(status_code=400, detail=str(e))
 
 
-def _identity(request: Request, name: str, player_id: str | None, allow_player: str | None = None) -> tuple[str, str | None]:
-    """Nombre y jugador registrado de quien actúa. Quien entra desde fuera solo puede ser invitado,
-    salvo que el anfitrión lo haya invitado expresamente como ese jugador (`allow_player`)."""
+def _identity(request: Request, name: str, player_id: str | None, allow_player: str | None = None, prefer_user: bool = True) -> tuple[str, str | None]:
+    """Nombre y jugador registrado de quien actúa.
+    - Con sesión iniciada, es su cuenta (no puede hacerse pasar por otro jugador; solo el anfitrión local elige libremente).
+    - Sin sesión, quien entra desde fuera solo puede ser invitado, salvo invitación directa (`allow_player`)."""
+    u = current_user(request) if prefer_user else None
+    if u and u.get("player_id") and (not player_id or player_id == u["player_id"] or _remote(request)):
+        if player_id and player_id != u["player_id"]:
+            raise HTTPException(status_code=403, detail="Con tu sesión iniciada juegas como tu propia cuenta.")
+        return u["username"], u["player_id"]
     if player_id:
         p = player_store.get(player_id)
         if not p:
@@ -728,6 +892,14 @@ def _identity(request: Request, name: str, player_id: str | None, allow_player: 
             raise HTTPException(status_code=403, detail="Los jugadores registrados solo pueden jugar desde el equipo del anfitrión, o por invitación directa.")
         return p["name"], p["id"]
     return name, None
+
+
+def _acting_player(request: Request, player_id: str | None) -> str | None:
+    """Jugador registrado que figura en la presencia/lobby: el de la cuenta, o el elegido si es el equipo del anfitrión."""
+    u = current_user(request)
+    if u and u.get("player_id"):
+        return u["player_id"]
+    return None if _remote(request) else (player_id if player_id and player_store.get(player_id) else None)
 
 
 class VsNewBody(BaseModel):
@@ -793,16 +965,14 @@ def online_players(request: Request):
 
 @app.post("/api/online/presence")
 def online_presence(body: PresenceBody, request: Request):
-    pid = None if _remote(request) else body.player_id
-    if pid and not player_store.get(pid):
-        pid = None
-    return {"key": versus.beat(body.name, pid)}
+    return {"key": versus.beat(body.name, _acting_player(request, body.player_id))}
 
 
 @app.get("/api/online/lobby")
 def online_lobby(request: Request, name: str = "", player_id: str | None = None):
-    pid = None if _remote(request) else (player_id if player_id and player_store.get(player_id) else None)
-    key = versus.beat(name, pid)
+    pid = _acting_player(request, player_id)
+    u = current_user(request)
+    key = versus.beat(u["username"] if (u and pid == u["player_id"]) else name, pid)
     return {**versus.lobby(key), "me": key}
 
 
@@ -815,9 +985,9 @@ def online_new(body: VsNewBody, request: Request):
         versus.rate_limit("new:" + _ip(request), 20)
         invited = body.to[2:] if (body.to or "").startswith("p:") else None
         # quien crea un desafío desde fuera es siempre invitado
-        name, pid = _identity(request, body.name, body.player_id)
+        name, pid = _identity(request, body.name, body.player_id, prefer_user=body.mode != "local")
         if body.mode == "local":
-            oname, oid = _identity(request, body.opponent_name, body.opponent_id)
+            oname, oid = _identity(request, body.opponent_name, body.opponent_id, prefer_user=False)
             m, token = versus.new(mode="local", name=name or "Blancas", player_id=pid, clock=body.clock, ranked=body.ranked,
                                   best_of=body.best_of, opponent_name=oname or "Negras", opponent_id=oid)
         else:

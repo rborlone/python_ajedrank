@@ -152,11 +152,37 @@ cuando termines.
 Límites: las partidas online en curso viven en la memoria del servidor (si lo reinicias se pierden las que no habían terminado);
 las terminadas quedan en el historial. No hay cuentas ni contraseñas: no compartas el enlace con quien no quieras que juegue.
 
+## Cuentas con Google
+
+Cada persona puede registrarse con su cuenta de Google. Tiene su **perfil** (nombre de usuario, foto, país y descripción),
+su ELO, sus estadísticas y su historial, y puede jugar partidas **ranked** sin que nadie se haga pasar por ella. Mientras
+no inicies sesión, desde tu propio equipo (`localhost`) todo sigue funcionando como antes, y los invitados pueden jugar
+partidas amistosas por enlace.
+
+Para activarlo hay que crear unas credenciales (gratis) en [Google Cloud Console](https://console.cloud.google.com/apis/credentials)
+→ *Crear credenciales* → *ID de cliente de OAuth* → *Aplicación web*, con esta **URI de redirección autorizada**:
+`https://TU-DIRECCION/auth/google/callback` (en pruebas locales, `http://localhost:8000/auth/google/callback`). Luego arranca el servidor con:
+
+```bash
+export GOOGLE_CLIENT_ID="…"  GOOGLE_CLIENT_SECRET="…"          # de Google Cloud Console (no los subas a git)
+export AJEDRANK_PUBLIC_URL="https://TU-DIRECCION"                # la dirección pública, sin barra final
+export AJEDRANK_HTTPS=1                                          # cookie de sesión solo por https (en producción)
+./.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Otras variables: `AJEDRANK_ADMINS` (correos de administradores, separados por comas; el primer usuario registrado también lo es) y
+`AJEDRANK_SECRET` (clave para firmar la sesión; si falta, se genera una y se guarda en `secret.key` junto a los datos).
+`AJEDRANK_DEV_LOGIN=1` permite entrar con cualquier correo, **solo para desarrollo** y únicamente desde el propio equipo; no lo actives en un servidor público.
+
+Se guarda solo lo necesario (identificador de Google, correo, foto, nombre de usuario, país y descripción). La cuenta se puede borrar desde
+«Mi perfil»: desaparecen esos datos y las partidas quedan en el historial sin el nombre. Si ya tenías un jugador creado a mano (con su ELO),
+puedes **reclamarlo** desde «Mi perfil» (solo desde el equipo del anfitrión o siendo administrador).
+
 ## Dónde se guardan los datos
 
 Todo vive en `AJEDRANK_DATA` (por defecto `backend/data/games/`) y no se sube a git:
 
-- **`ajedrank.db`** (SQLite, vía SQLAlchemy): las partidas (con jugadas, reloj, análisis y resultado), los jugadores
+- **`ajedrank.db`** (SQLite, vía SQLAlchemy): las cuentas, las partidas (con jugadas, reloj, análisis y resultado), los jugadores
   registrados y el progreso de estudio (puntaje de tácticas y lecciones). El ELO no se guarda: se recalcula desde las partidas ranked.
 - **`<id de partida>/snap_N.jpg`**: las capturas de la cámara de cada jugada (siguen siendo archivos).
 
@@ -182,7 +208,7 @@ corrige en el script correspondiente y se regenera.
 
 ## Pruebas
 
-`backend/tests/test_players.py` prueba jugadores y ELO `backend/tests/test_versus.py` las partidas contra otra persona (reloj, tablas, matches, ranked) y `backend/tests/test_db.py` la base de datos (importación de archivos antiguos, persistencia, escrituras simultáneas), todos sin necesitar cámara ni datos. `backend/tests/` contiene además pruebas sintéticas (`run_synth.py`) y una validación con partidas reales
+`backend/tests/test_players.py` prueba jugadores y ELO, `backend/tests/test_versus.py` las partidas contra otra persona (reloj, tablas, matches, ranked), `backend/tests/test_db.py` la base de datos (importación de archivos antiguos, persistencia, escrituras simultáneas) y `backend/tests/test_accounts.py` las cuentas (login con un Google simulado, sesión, perfil, seguridad y partidas ranked entre cuentas), todos sin necesitar cámara ni datos. `backend/tests/` contiene además pruebas sintéticas (`run_synth.py`) y una validación con partidas reales
 (`real_replay.py`). Ambas necesitan datos propios que no se incluyen por privacidad: una captura de la posición
 inicial en `backend/samples/inicio2.jpg` y partidas guardadas en `backend/data/games/`.
 

@@ -1,6 +1,6 @@
 import type { IconName } from "./icons";
 
-export type PageKey = "inicio" | "camara" | "cpu" | "versus" | "tacticas" | "aperturas" | "clasicas" | "lecciones" | "analisis" | "partidas" | "jugadores";
+export type PageKey = "inicio" | "camara" | "cpu" | "versus" | "tacticas" | "aperturas" | "clasicas" | "lecciones" | "analisis" | "partidas" | "jugadores" | "perfil";
 
 export interface PageInfo { key: PageKey; label: string; icon: IconName; group: string; title: string; desc: string }
 
@@ -15,6 +15,7 @@ export const PAGES: PageInfo[] = [
   { key: "lecciones", label: "Lecciones", icon: "cap", group: "Aprender", title: "Aprender ajedrez", desc: "Lecciones cortas para principiantes, con ejercicios en el tablero." },
   { key: "analisis", label: "Tablero de análisis", icon: "activity", group: "Aprender", title: "Tablero de análisis", desc: "Juega cualquier posición y pregunta por qué una jugada es buena o mala." },
   { key: "partidas", label: "Historial", icon: "history", group: "Mis partidas", title: "Historial de partidas", desc: "Todas tus partidas: repásalas, analízalas y expórtalas a PGN." },
+  { key: "perfil", label: "Mi perfil", icon: "user", group: "Mis partidas", title: "Mi perfil", desc: "Tu cuenta, tu ELO y tus estadísticas." },
   { key: "jugadores", label: "Jugadores", icon: "users", group: "Mis partidas", title: "Jugadores y ranking", desc: "Clasificación, ELO y estadísticas de cada jugador." },
 ];
 

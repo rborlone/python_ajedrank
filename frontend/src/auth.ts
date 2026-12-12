@@ -1,0 +1,32 @@
+import { useCallback, useEffect, useState } from "react";
+import { api } from "./api";
+
+export interface User {
+  id: string; username: string; picture: string | null; bio: string; country: string; player_id: string;
+  created_at: string | null; email: string; is_admin: boolean;
+}
+export interface AuthInfo { google: boolean; dev: boolean }
+
+/** Sesión del usuario (cuenta de Google). `user` es null si no ha iniciado sesión. */
+export function useAuth() {
+  const [user, setUser] = useState<User | null>(null);
+  const [auth, setAuth] = useState<AuthInfo>({ google: false, dev: false });
+  const [ready, setReady] = useState(false);
+  const reload = useCallback(() => api<{ user: User | null; auth: AuthInfo }>("/api/me")
+    .then((r) => { setUser(r.user); setAuth(r.auth); }).catch(() => undefined).finally(() => setReady(true)), []);
+  useEffect(() => { void reload(); }, [reload]);
+
+  /** Va a Google y vuelve a la página actual. */
+  const login = useCallback(() => {
+    const next = location.pathname + location.hash;
+    location.href = `/auth/google/login?next=${encodeURIComponent(next)}`;
+  }, []);
+  const devLogin = useCallback(async (email: string, name: string) => {
+    await api("/auth/dev", "POST", { email, name });
+    await reload();
+  }, [reload]);
+  const logout = useCallback(async () => { await api("/auth/logout", "POST"); setUser(null); }, []);
+  return { user, auth, ready, reload, login, devLogin, logout, setUser };
+}
+
+export type Auth = ReturnType<typeof useAuth>;

@@ -100,19 +100,20 @@ function EloChart({ points, start }: { points: PlayerDetail["history"]; start: n
   );
 }
 
-function Profile({ id, onBack, onOpenGame, onOpenPlayer }: {
-  id: string; onBack: () => void; onOpenGame: (id: string) => void; onOpenPlayer: (id: string) => void;
+/** Perfil de un jugador. Con `path` se lee de otra dirección (p. ej. «mi perfil»); con `own` no se muestran renombrar ni borrar. */
+export function Profile({ id, path, own = false, onBack, onOpenGame, onOpenPlayer }: {
+  id: string; path?: string; own?: boolean; onBack?: () => void; onOpenGame?: (id: string) => void; onOpenPlayer?: (id: string) => void;
 }) {
   const [d, setD] = useState<PlayerDetail | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [newName, setNewName] = useState<string | null>(null);
   const { busy, error, run } = useAsync();
   const load = useCallback(() => {
-    api<PlayerDetail>(`/api/players/${id}`).then(setD).catch((e) => setErr(String(e.message ?? e)));
-  }, [id]);
+    api<PlayerDetail>(path ?? `/api/players/${id}`).then(setD).catch((e) => setErr(String(e.message ?? e)));
+  }, [id, path]);
   useEffect(load, [load]);
 
-  if (err) return <div className="card"><p className="err">{err}</p><button onClick={onBack}>← Volver</button></div>;
+  if (err) return <div className="card"><p className="err">{err}</p>{onBack && <button onClick={onBack}>← Volver</button>}</div>;
   if (!d) return <p className="muted">Cargando…</p>;
   const p = d.player;
   const colorTxt = (c: Color) => (c === "white" ? "⚪ Blancas" : "⚫ Negras");
@@ -122,13 +123,13 @@ function Profile({ id, onBack, onOpenGame, onOpenPlayer }: {
   };
   const remove = async () => {
     if (!confirm(`¿Borrar a ${p.name}?`)) return;
-    if (await run(() => api(`/api/players/${id}`, "DELETE"))) onBack();
+    if (await run(() => api(`/api/players/${id}`, "DELETE"))) onBack?.();
   };
 
   return (
     <div className="profile">
-      <div className="row between">
-        <button className="ghost" onClick={onBack}>← Jugadores</button>
+      {!own && <div className="row between">
+        {onBack && <button className="ghost" onClick={onBack}>← Jugadores</button>}
         <span className="row">
           {newName === null ? (
             <button className="ghost" onClick={() => setNewName(p.name)}>Renombrar</button>
@@ -141,7 +142,7 @@ function Profile({ id, onBack, onOpenGame, onOpenPlayer }: {
           )}
           {p.games === 0 && <button className="danger" disabled={busy} onClick={remove}>Borrar</button>}
         </span>
-      </div>
+      </div>}
       {error && <p className="err">{error}</p>}
 
       <div className="card">
@@ -175,7 +176,7 @@ function Profile({ id, onBack, onOpenGame, onOpenPlayer }: {
             <table className="mini">
               <tbody>
                 {d.versus.map((v) => (
-                  <tr key={v.id} className="clickable" onClick={() => onOpenPlayer(v.id)}>
+                  <tr key={v.id} className={onOpenPlayer ? "clickable" : ""} onClick={() => onOpenPlayer?.(v.id)}>
                     <td>vs <b>{v.name}</b></td><td className="muted">{v.wins}V · {v.draws}T · {v.losses}D</td>
                   </tr>
                 ))}
@@ -206,7 +207,7 @@ function Profile({ id, onBack, onOpenGame, onOpenPlayer }: {
           <table className="games">
             <tbody>
               {d.recent.map((g) => (
-                <tr key={g.id} className="clickable" onClick={() => onOpenGame(g.id)}>
+                <tr key={g.id} className={onOpenGame ? "clickable" : ""} onClick={() => onOpenGame?.(g.id)}>
                   <td>{fmtDate(g.started_at)}</td>
                   <td>{colorTxt(g.color)}</td>
                   <td>vs {g.opponent}</td>

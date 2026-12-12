@@ -58,7 +58,7 @@ function Join({ code, remote, me, go }: { code: string; remote: boolean; me: Pla
   if (missing) return <div className="card"><p className="err">{missing}</p><button onClick={() => go("#/versus")}>Volver</button></div>;
   if (!info) return <p className="muted">Buscando la partida…</p>;
   const invited = info.to?.startsWith("p:") ? info.to.slice(2) : null; // invitado como un jugador registrado concreto
-  const asPlayer = invited ?? (!remote && me ? me.id : null);
+  const asPlayer = invited ?? (me ? me.id : null);
   const myColor = info.host_color === "white" ? "negras" : "blancas";
   const open = info.status === "open";
   const join = () => run(() => api<{ token: string; state: MatchState }>(`/api/online/${info.id}/join`, "POST", { name: guest, player_id: asPlayer }))
@@ -125,7 +125,8 @@ function Home({ remote, me, players, go, pub }: {
   }, [refresh, mode, remote]);
   useEffect(() => { if (!whiteId && me) setWhiteId(me.id); }, [me, whiteId]);
 
-  const rankedPossible = mode === "local" ? !!whiteId && !!blackId && whiteId !== blackId : !!me && rival === "registered" && !!rivalKey && rivalKey !== `p:${me.id}`;
+  const rankedPossible = mode === "local" ? !!whiteId && !!blackId && whiteId !== blackId
+    : !!me && (rival === "registered" ? !!rivalKey && rivalKey !== `p:${me.id}` : rival === "online" ? rivalKey.startsWith("p:") && rivalKey !== `p:${me.id}` : true);
   useEffect(() => { if (!rankedPossible) setRanked(false); }, [rankedPossible]);
 
   const create = () => {
@@ -186,7 +187,7 @@ function Home({ remote, me, players, go, pub }: {
           </div>
         ) : (
           <>
-            {me ? <p className="muted small">Juegas como <b>{me.name}</b>. Cambia de jugador en el menú.</p> : (
+            {me ? <p className="muted small">Juegas como <b>{me.name}</b>.</p> : (
               <label className="pickcol">Tu nombre
                 <input value={guest} maxLength={24} onChange={(e) => setGuest(e.target.value)} placeholder="Cómo te verá tu rival" />
               </label>
@@ -232,7 +233,7 @@ function Home({ remote, me, players, go, pub }: {
             </select>
           </label>
         </div>
-        <label className={`switch ${rankedPossible ? "" : "off"}`} title={rankedPossible ? "" : mode === "local" ? "Elige dos jugadores registrados distintos" : "Elige tu jugador y desafía a un jugador registrado"}>
+        <label className={`switch ${rankedPossible ? "" : "off"}`} title={rankedPossible ? "" : mode === "local" ? "Elige dos jugadores registrados distintos" : "Inicia sesión (o elige tu jugador) y desafía a alguien con cuenta"}>
           <input type="checkbox" checked={ranked} disabled={!rankedPossible} onChange={(e) => setRanked(e.target.checked)} /> Partida ranked (mueve el ELO)
         </label>
         {pubWarn && (
