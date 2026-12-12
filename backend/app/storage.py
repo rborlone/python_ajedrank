@@ -90,6 +90,8 @@ class Storage:
                 "white_id": r.get("white_id"),
                 "black_id": r.get("black_id"),
                 "ranked": bool(r.get("ranked")),
+                "vs": r.get("vs", "human"),  # "human" (tablero físico) o "cpu"
+                "cpu": r.get("cpu"),
                 "opening": r.get("opening"),
                 "clock": r.get("clock"),
                 "accuracy": (r.get("analysis") or {}).get("accuracy"),
@@ -109,7 +111,10 @@ class Storage:
 def to_pgn(rec: dict) -> str:
     game = chess.pgn.Game()
     game.headers["Event"] = "Ajedrank"
-    game.headers["Site"] = "Tablero físico"
+    game.headers["Site"] = "Ajedrank (web)" if rec.get("vs") == "cpu" else "Tablero físico"
+    if rec.get("vs") == "cpu":  # cabeceras estándar PGN: quién es el programa
+        game.headers["BlackType" if rec["human"] == "white" else "WhiteType"] = "program"
+        game.headers["WhiteType" if rec["human"] == "white" else "BlackType"] = "human"
     game.headers["Date"] = (rec.get("started_at") or "????-??-??")[:10].replace("-", ".")
     game.headers["White"] = rec.get("white") or "Blancas"
     game.headers["Black"] = rec.get("black") or "Negras"

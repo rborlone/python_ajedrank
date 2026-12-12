@@ -172,3 +172,36 @@ table.mini { width: 100%; border-collapse: collapse; } .mini td { padding: 8px 4
 .elochart .base { stroke: var(--line); stroke-dasharray: 4 4; }
 .elochart .line { fill: none; stroke: var(--accent2); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
 .elochart circle { stroke: var(--bg2); stroke-width: 2; } .elochart .win { fill: var(--ok); } .elochart .loss { fill: var(--err); } .elochart .draw { fill: var(--warn); }
+.tag.cpu { background: rgba(167,139,250,.18); color: #a78bfa; margin-left: 8px; }
+.tag.hum { background: rgba(74,222,128,.14); color: var(--ok); margin-left: 8px; }
+
+/* ---- Estudio ---- */
+.study { display: flex; flex-direction: column; gap: 16px; }
+.studybar { gap: 12px; }
+.subnav { display: flex; gap: 6px; flex-wrap: wrap; }
+.subnav button { background: transparent; border: 1px solid var(--line); border-radius: 99px; padding: 6px 14px; }
+.subnav button.on { background: var(--grad); color: #06241a; border-color: transparent; font-weight: 700; }
+.studygrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+.studycard { text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 6px; font: inherit; color: inherit; transition: transform .15s, border-color .2s; }
+.studycard:hover { transform: translateY(-2px); border-color: rgb(var(--ov) / .25); }
+.studycard h3 { margin: 0; text-transform: none; letter-spacing: 0; font-size: 17px; color: var(--text); }
+.studycard p { margin: 0; } .studycard > * + * { margin-top: 0; }
+.studyicon { font-size: 34px; line-height: 1; }
+.bar { height: 6px; border-radius: 99px; background: rgb(var(--ov) / .1); overflow: hidden; margin-top: auto; }
+.bar > div { height: 100%; background: var(--grad); border-radius: 99px; transition: width .3s; }
+.explain { border: 1px solid var(--line); border-left-width: 4px; border-radius: 12px; padding: 10px 14px; background: rgb(var(--ov) / .04); color: var(--text); margin: 0; }
+.explain p { margin: 4px 0 0; color: var(--text); }
+.explain.ok { border-left-color: var(--ok); } .explain.warn { border-left-color: var(--warn); } .explain.bad { border-left-color: var(--err); }
+.explain b { color: var(--text); }
+.stat { display: flex; flex-direction: column; align-items: center; padding: 10px 6px; border-radius: 12px; background: rgb(var(--ov) / .05); }
+.stat b { font-size: 22px; } .stat span { font-size: 12px; color: var(--muted); }
+.okmsg { color: var(--ok); font-weight: 600; margin: 0; }
+b.up { color: var(--ok); } b.down { color: var(--err); }
+.side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.keymoments { display: flex; flex-direction: column; gap: 4px; max-height: 260px; overflow: auto; }
+.keymoments button { text-align: left; display: flex; flex-direction: column; gap: 0; border-radius: 10px; padding: 6px 10px; font-weight: 400; }
+.keymoments button.sel { border-color: var(--accent); background: rgb(var(--ov) / .06); }
+.learned { margin: 8px 0 0; padding-left: 18px; color: var(--muted); } .learned li { margin: 2px 0; }
+.lesson { font-size: 16px; line-height: 1.6; margin: 0; }
+textarea { width: 100%; background: var(--inp); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; font: inherit; color: inherit; resize: vertical; }
+.keymoments.tall { max-height: 460px; }

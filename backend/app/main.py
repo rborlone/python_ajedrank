@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from .camera import list_cameras
-from . import openings, players as pl
+from . import cpu as cpu_mod, openings, players as pl, study
 from .session import Session, SessionError
 from .storage import Storage, to_pgn, valid_id, valid_snap
 
@@ -33,6 +33,8 @@ async def lifespan(_: FastAPI):
     await run_in_threadpool(session.start)
     yield
     await run_in_threadpool(session.stop)
+    await run_in_threadpool(cpu_mod.close_engine)
+    await run_in_threadpool(study.close_engine)
 
 
 app = FastAPI(title="Ajedrank", lifespan=lifespan)
@@ -325,6 +327,7 @@ def delete_game(game_id: str):
         raise HTTPException(status_code=400, detail="No se puede borrar la partida en curso.")
     if not storage.delete(game_id):
         raise HTTPException(status_code=404)
+    cpu.forget(game_id)
     return {"ok": True}
 
 
@@ -387,5 +390,222 @@ async def ws(sock: WebSocket):
 # --------------------------------------------------------------------------- #
 # Frontend compilado (producción)
 # --------------------------------------------------------------------------- #
+# --------------------------------------------------------------------------- #
+# Estudio: tácticas, partidas clásicas, lecciones y explicación de jugadas
+# --------------------------------------------------------------------------- #
+puzzles = study.Puzzles()
+study_store = study.StudyStore(DATA_DIR)
+_lessons = study.load_json("lessons.json")
+_classics: list[dict] | None = None
+
+
+def _who(player: str | None) -> str:
+    return player if player and player_store.get(player) else study.GUEST
+
+
+class FenBody(BaseModel):
+    fen: str
+
+
+class ExplainBody(BaseModel):
+    fen: str
+    uci: str
+
+
+class PuzzleResultBody(BaseModel):
+    player: str | None = None
+    id: str
+    solved: bool
+
+
+class LessonBody(BaseModel):
+    player: str | None = None
+    step: int = 0
+    done: bool = False
+
+
+def _study(fn, *a):
+    try:
+        return fn(*a)
+    except (ValueError, RuntimeError) as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+
+
+@app.get("/api/study/profile")
+def study_profile(player: str | None = None):
+    return {**study_store.get(_who(player)), "puzzles": len(puzzles.rows)}
+
+
+@app.get("/api/study/puzzles/themes")
+def study_themes():
+    return {"themes": puzzles.themes()}
+
+
+@app.get("/api/study/puzzles/next")
+def study_next(player: str | None = None, theme: str | None = None):
+    who = _who(player)
+    p = puzzles.pick(study_store.get(who)["rating"], theme or None, study_store.seen(who))
+    if not p:
+        raise HTTPException(status_code=404, detail="No hay puzzles con ese filtro.")
+    return puzzles.public(p)
+
+
+@app.post("/api/study/puzzles/result")
+def study_result(body: PuzzleResultBody):
+    p = puzzles.by_id.get(body.id)
+    if not p:
+        raise HTTPException(status_code=404, detail="Puzzle no encontrado.")
+    return study_store.puzzle_result(_who(body.player), p, body.solved)
+
+
+@app.get("/api/study/classics")
+def study_classics():
+    global _classics
+    if _classics is None:
+        _classics = study.classic_games()
+    return {"games": [{k: v for k, v in g.items() if k not in ("moves", "notes")} | {"plies": len(g["moves"])} for g in _classics]}
+
+
+@app.get("/api/study/classics/{gid}")
+def study_classic(gid: str):
+    global _classics
+    if _classics is None:
+        _classics = study.classic_games()
+    g = next((g for g in _classics if g["id"] == gid), None)
+    if not g:
+        raise HTTPException(status_code=404, detail="Partida no encontrada.")
+    return g
+
+
+@app.get("/api/study/lessons")
+def study_lessons(player: str | None = None):
+    return {"lessons": _lessons, "progress": study_store.get(_who(player))["lessons"]}
+
+
+@app.post("/api/study/lessons/{lid}/progress")
+def study_lesson_progress(lid: str, body: LessonBody):
+    if not any(l["id"] == lid for l in _lessons):
+        raise HTTPException(status_code=404, detail="Lección no encontrada.")
+    return study_store.lesson_progress(_who(body.player), lid, body.step, body.done)
+
+
+_tree: study.OpeningTree | None = None
+_rep: list[dict] | None = None
+
+
+@app.get("/api/study/openings/explore")
+def study_openings_explore(moves: str = ""):
+    global _tree
+    if _tree is None:
+        _tree = study.OpeningTree()
+    return _tree.explore([m for m in moves.split(",") if m])
+
+
+@app.get("/api/study/openings/repertoire")
+def study_repertoire():
+    global _rep
+    if _rep is None:
+        _rep = study.repertoire()
+    keys = ("id", "name", "eco", "side", "level", "style", "summary")
+    return {"openings": [{k: o[k] for k in keys} | {"plies": len(o["moves"]), "traps": len(o["traps"])} for o in _rep]}
+
+
+@app.get("/api/study/openings/repertoire/{oid}")
+def study_repertoire_one(oid: str):
+    global _rep
+    if _rep is None:
+        _rep = study.repertoire()
+    o = next((o for o in _rep if o["id"] == oid), None)
+    if not o:
+        raise HTTPException(status_code=404, detail="Apertura no encontrada.")
+    return o
+
+
+@app.post("/api/study/eval")
+def study_eval(body: FenBody):
+    return _study(lambda: study.evaluate(body.fen))
+
+
+@app.post("/api/study/explain")
+def study_explain(body: ExplainBody):
+    return _study(lambda: study.explain(body.fen, body.uci))
+
+
+# --------------------------------------------------------------------------- #
+# Jugar contra la CPU (sin cámara)
+# --------------------------------------------------------------------------- #
+cpu = cpu_mod.CpuManager(storage)
+
+
+class CpuNewBody(BaseModel):
+    color: str = "white"
+    level: int = 3
+    player_id: str | None = None  # jugador registrado que juega (si no, «Tú»)
+
+
+class CpuMoveBody(BaseModel):
+    uci: str
+
+
+def _cpu(gid: str, fn):
+    try:
+        g = cpu.get(gid)
+        with g.lock:
+            fn(g)
+            if cpu.save(g):  # acaba de terminar: se analiza en segundo plano, como las partidas con cámara
+                try:
+                    session.analyze(gid)
+                except SessionError:
+                    pass
+            return g.state()
+    except cpu_mod.CpuError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+
+
+@app.get("/api/cpu/levels")
+def cpu_levels():
+    return {"levels": cpu_mod.levels()}
+
+
+@app.post("/api/cpu/new")
+def cpu_new(body: CpuNewBody):
+    try:
+        p = player_store.get(body.player_id) if body.player_id else None
+        if body.player_id and not p:
+            raise cpu_mod.CpuError("Jugador no encontrado.")
+        return cpu.new(body.color, body.level, p["name"] if p else "", p["id"] if p else None).state()
+    except cpu_mod.CpuError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+
+
+@app.get("/api/cpu/{gid}")
+def cpu_get(gid: str):
+    return _cpu(gid, lambda g: None)
+
+
+@app.post("/api/cpu/{gid}/move")
+def cpu_move(gid: str, body: CpuMoveBody):
+    return _cpu(gid, lambda g: g.play(body.uci))
+
+
+@app.post("/api/cpu/{gid}/reply")
+def cpu_reply(gid: str):
+    return _cpu(gid, lambda g: g.cpu_move())
+
+
+@app.post("/api/cpu/{gid}/undo")
+def cpu_undo(gid: str):
+    return _cpu(gid, lambda g: g.undo())
+
+
+@app.post("/api/cpu/{gid}/resign")
+def cpu_resign(gid: str):
+    def f(g):
+        if g.over():
+            raise cpu_mod.CpuError("La partida ya terminó.")
+        g.resigned = True
+    return _cpu(gid, f)
+
+
 if DIST.exists():
     app.mount("/", StaticFiles(directory=DIST, html=True), name="web")

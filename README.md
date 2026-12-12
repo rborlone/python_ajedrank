@@ -27,6 +27,11 @@ Partida con reloj que terminó por bandera (las blancas se quedaron sin tiempo) 
   racha y precisión media; cada perfil muestra la evolución del ELO, enfrentamientos directos y aperturas. Las partidas
   marcadas como **ranked** (entre dos jugadores registrados) mueven el ELO (inicio 1200, K=32, K=16 desde 2000); las
   demás son amistosas y solo cuentan en las estadísticas. El ELO no se guarda: se recalcula desde las partidas.
+- **Vs CPU** (sin cámara): juega en pantalla contra Stockfish con 7 niveles (de ~800 a máximo), clic o arrastrando.
+  Las partidas se guardan en el historial marcadas como «Vs CPU» (nunca mueven el ELO) y se analizan al terminar.
+- **Estudio**: tácticas (7.610 puzzles de Lichess con puntaje propio, temas y rachas), aperturas (explorador del
+  árbol de teoría, repertorio de 14 aperturas con trampas y entrenador de líneas), 9 partidas clásicas comentadas,
+  13 lecciones para aprender ajedrez y un tablero de análisis que explica por qué una jugada es buena o mala.
 - **Historial**: cada partida se guarda con una captura de cámara por jugada; se puede repetir paso a paso y exportar a PGN.
 
 ## Cómo funciona la visión
@@ -94,4 +99,7 @@ inicial en `backend/samples/inicio2.jpg` y partidas guardadas en `backend/data/g
 ## Créditos
 
 - Base de aperturas: [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (dominio público, CC0).
-- Reglas y notación: [python-chess](https://github.com/niklasf/python-chess).
+- Puzzles: [base de puzzles de Lichess](https://database.lichess.org/#puzzles) (CC0); muestra generada con
+  `backend/tools/build_puzzles.py`. Partidas clásicas y lecciones: `backend/tools/make_classics.py`, `make_lessons.py`
+  y `make_repertoire.py` generan y validan los datos de `backend/app/data/`.
+- Reglas y notación: [python-chess](https://github.com/niklasf/python-chess) y [chess.js](https://github.com/jhlywa/chess.js) en la web.

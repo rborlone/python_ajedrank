@@ -99,6 +99,9 @@ export interface Game {
   black_id?: string | null;
   ranked?: boolean;
   rating?: GameRating | null;
+  vs?: "human" | "cpu"; // contra quién: otra persona (tablero físico) o la CPU
+  cpu?: { level: number; name: string; elo: number } | null;
+  human?: Color; // en partidas vs CPU, el color de la persona
 }
 
 export interface ActiveAlert {
@@ -146,6 +149,8 @@ export interface GameSummary {
   black_id?: string | null;
   ranked?: boolean;
   rating?: GameRating | null;
+  vs?: "human" | "cpu";
+  cpu?: { level: number; name: string; elo: number } | null;
   live?: boolean;
 }
 
