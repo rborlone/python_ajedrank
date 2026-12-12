@@ -3,6 +3,7 @@ import { Chess } from "chess.js";
 import Board from "./Board";
 import PlayBoard from "./PlayBoard";
 import { api, START_FEN } from "./api";
+import { t } from "./i18n";
 
 interface Step { type: "info" | "task"; text: string; fen?: string; arrows?: string[]; accept?: string[]; mate?: boolean; hint?: string; success?: string }
 interface Lesson { id: string; title: string; level: string; minutes: number; summary: string; steps: Step[] }
@@ -19,18 +20,18 @@ export default function Learn({ player }: { player: string }) {
   const lesson = lessons?.find((l) => l.id === open);
   if (lesson) return <LessonView lesson={lesson} player={player} start={progress[lesson.id]?.done ? 0 : Math.min(progress[lesson.id]?.step ?? 0, lesson.steps.length - 1)}
                                  onBack={() => { setOpen(null); void load(); }} />;
-  if (!lessons) return <p className="muted">Cargando…</p>;
+  if (!lessons) return <p className="muted">{t("Cargando…")}</p>;
   const done = lessons.filter((l) => progress[l.id]?.done).length;
   return (
     <>
-      <p className="muted">Lecciones completadas: <b>{done}</b> de {lessons.length}. Hazlas en orden: cada una se apoya en la anterior.</p>
+      <p className="muted">{t("Lecciones completadas:")} <b>{done}</b> {t("de")} {lessons.length}. {t("Hazlas en orden: cada una se apoya en la anterior.")}</p>
       <div className="studygrid">
         {lessons.map((l, i) => {
           const p = progress[l.id];
           const pct = p?.done ? 100 : Math.round(((p?.step ?? 0) / l.steps.length) * 100);
           return (
             <button key={l.id} className="card studycard" onClick={() => setOpen(l.id)}>
-              <div className="row between"><span className="tag">{i + 1}. {l.level}</span><span className="muted small">{l.minutes} min</span></div>
+              <div className="row between"><span className="tag">{i + 1}. {l.level}</span><span className="muted small">{l.minutes} {t("min")}</span></div>
               <h3>{l.title}{p?.done ? " ✓" : ""}</h3>
               <p className="muted small">{l.summary}</p>
               <div className="bar"><div style={{ width: `${pct}%` }} /></div>
@@ -68,8 +69,8 @@ function LessonView({ lesson, player, start, onBack }: { lesson: Lesson; player:
     <div className="live">
       <div className="card boardcard">
         <div className="row between wrap">
-          <button className="ghost" onClick={onBack}>← Lecciones</button>
-          <span className="muted small">Paso {i + 1} de {lesson.steps.length}</span>
+          <button className="ghost" onClick={onBack}>{t("← Lecciones")}</button>
+          <span className="muted small">{t("Paso {a} de {b}", { a: i + 1, b: lesson.steps.length })}</span>
         </div>
         <div className="bar"><div style={{ width: `${((i + (result === "ok" || step.type === "info" ? 1 : 0)) / lesson.steps.length) * 100}%` }} /></div>
         <div className="boardwrap">
@@ -81,13 +82,13 @@ function LessonView({ lesson, player, start, onBack }: { lesson: Lesson; player:
       <div className="card">
         <h3>{lesson.title}</h3>
         <p className="lesson">{step.text}</p>
-        {step.type === "task" && result === "ok" && <div className="explain ok"><b>¡Bien hecho!</b><p>{step.success}</p></div>}
-        {step.type === "task" && result === "bad" && <div className="explain bad"><b>Esa no es.</b><p>{step.mate ? "Eso no es jaque mate. Busca una jugada que deje al rey sin salida." : step.hint || "Inténtalo otra vez."}</p></div>}
+        {step.type === "task" && result === "ok" && <div className="explain ok"><b>{t("¡Bien hecho!")}</b><p>{step.success}</p></div>}
+        {step.type === "task" && result === "bad" && <div className="explain bad"><b>{t("Esa no es.")}</b><p>{step.mate ? t("Eso no es jaque mate. Busca una jugada que deje al rey sin salida.") : step.hint || t("Inténtalo otra vez.")}</p></div>}
         <div className="row wrap">
-          {i > 0 && <button className="ghost" onClick={() => setI(i - 1)}>Anterior</button>}
-          {step.type === "task" && result !== "ok" && step.hint && <button onClick={() => setHint(true)}>Pista</button>}
-          {(step.type === "info" || result === "ok") && <button className="primary" onClick={advance}>{isLast ? "Terminar lección" : "Continuar"}</button>}
-          {step.type === "task" && result !== "ok" && <button className="ghost" onClick={advance}>Saltar</button>}
+          {i > 0 && <button className="ghost" onClick={() => setI(i - 1)}>{t("Anterior")}</button>}
+          {step.type === "task" && result !== "ok" && step.hint && <button onClick={() => setHint(true)}>{t("Pista")}</button>}
+          {(step.type === "info" || result === "ok") && <button className="primary" onClick={advance}>{isLast ? t("Terminar lección") : t("Continuar")}</button>}
+          {step.type === "task" && result !== "ok" && <button className="ghost" onClick={advance}>{t("Saltar")}</button>}
         </div>
         {hint && step.hint && <p className="muted">💡 {step.hint}</p>}
       </div>

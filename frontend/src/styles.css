@@ -304,3 +304,57 @@ ol.rank li.me { box-shadow: inset 3px 0 0 var(--accent); } .rank .pos { width: 2
 .remoteshell .topbar { margin: 0 0 12px; position: static; border-radius: 12px; }
 @media (max-width: 960px) { .vsgrid, .match { grid-template-columns: 1fr; } }
 @media (max-width: 480px) { .grid2 { grid-template-columns: 1fr; } .codebig { font-size: 30px; } }
+
+/* ===== Cuentas y perfil ===== */
+.avatar { border-radius: 50%; object-fit: cover; flex: none; vertical-align: middle; }
+.avatar.ph { display: inline-grid; place-items: center; background: var(--grad); color: #06241a; font-weight: 700; }
+.perfil { display: flex; flex-direction: column; gap: 16px; }
+.ident { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; } .ident .idtext { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 2px; }
+.ident .pname { margin: 0; } .bio { margin: 6px 0 0; }
+.logincard { max-width: 520px; margin: 0 auto; }
+.gbtn { display: inline-flex; align-items: center; gap: 10px; align-self: flex-start; } .gbtn .g { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #fff; color: #4285f4; font-weight: 800; font-size: 13px; }
+.card textarea { background: var(--inp); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; width: 100%; resize: vertical; font: inherit; color: inherit; }
+.ok { color: var(--ok); font-weight: 600; } .danger-zone { border-color: rgba(251,113,133,.35); }
+.remoteshell .topbar .row button { padding: 6px 12px; display: inline-flex; align-items: center; gap: 6px; } .remoteshell .topbar .row button.on { background: var(--card2); }
+.notice { align-items: flex-start; } p.notice { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 0 12px; }
+
+/* ===== Cuenta en el menú ===== */
+.acct { display: flex; flex-direction: column; gap: 8px; }
+.acctuser { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px 10px; border-radius: 12px; background: rgb(var(--ov) / .05); border: 1px solid var(--line); }
+.acctuser span { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; } .acctuser b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .acctuser small { color: var(--muted); font-size: 11.5px; }
+.logoutbtn, .loginbtn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; }
+.logoutbtn { background: transparent; color: var(--muted); } .logoutbtn:hover:not(:disabled) { color: var(--err); border-color: rgba(251,113,133,.5); }
+
+/* ===== Pantalla de login ===== */
+.loginpage { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+.loginbox { width: min(440px, 100%); display: flex; flex-direction: column; gap: 14px; text-align: center; padding: 32px 28px; border-radius: 22px; border: 1px solid var(--line); box-shadow: var(--shadow);
+  background: radial-gradient(420px 200px at 50% -10%, var(--glow2), transparent 70%), var(--card); }
+.loginbox h1 { margin: 0; font-size: 26px; letter-spacing: -.02em; } .loginbox p { margin: 0; }
+.loginbrand { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 24px; font-weight: 700; } .loginbrand .logo { width: 36px; height: 36px; }
+.loginbrand span { background: var(--grad-text); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.logincard.flat { display: flex; flex-direction: column; gap: 12px; text-align: left; } .logincard.flat .gbtn { align-self: stretch; justify-content: center; padding: 12px; font-size: 16px; }
+
+/* ===== Selector de idioma ===== */
+.langswitch { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+.langswitch button { background: transparent; border: 0; border-radius: 0; padding: 4px 10px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.langswitch button.on { background: var(--grad); color: #06241a; }
+.loginbox .langswitch { align-self: center; }
+
+/* ===== Barra de herramientas (conexión, sonido, tema, idioma) ===== */
+.toolbar { display: flex; align-items: center; gap: 6px; }
+.deskbar { display: flex; justify-content: flex-end; position: sticky; top: 0; z-index: 15; padding: 8px 0; margin-bottom: 4px; pointer-events: none; } .deskbar > * { pointer-events: auto; }
+@media (max-width: 860px) {
+  .deskbar { display: none; }
+  .topbar .brand.small span { display: none; }
+}
+
+/* ===== Menú de la cuenta (celular y tablet) ===== */
+.acctwrap { position: relative; }
+.acctbtn { position: relative; padding: 4px; } .statusdot { position: absolute; right: 0; bottom: 0; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--bg2); }
+.statusdot.up { background: var(--ok); } .statusdot.down { background: var(--err); }
+.acctscrim { position: fixed; inset: 0; z-index: 30; }
+.acctmenu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 31; width: min(300px, calc(100vw - 28px)); display: flex; flex-direction: column; gap: 6px; padding: 10px;
+  background: var(--bg2); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 12px 40px rgba(0,0,0,.5); }
+.acctrow { display: flex; align-items: center; gap: 10px; justify-content: space-between; padding: 8px 10px; border-radius: 10px; background: transparent; border: 0; text-align: left; width: 100%; }
+button.acctrow { justify-content: flex-start; } button.acctrow:hover { background: rgb(var(--ov) / .06); }
+@media (min-width: 861px) { .acctwrap { display: none; } }

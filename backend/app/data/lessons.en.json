@@ -1,0 +1,421 @@
+[
+ {
+  "id": "tablero",
+  "title": "The board and the pieces",
+  "level": "Beginner",
+  "minutes": 5,
+  "summary": "How the board is laid out, what the squares are called and where each piece starts.",
+  "steps": [
+   {
+    "type": "info",
+    "text": "The board has 64 squares, 8 files (columns, from a to h) and 8 ranks (rows, from 1 to 8), alternating light and dark. Each square has a name: its file and its rank, like \"e4\".",
+    "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+   },
+   {
+    "type": "info",
+    "text": "At the start, each side has 16 pieces: one king, one queen, two rooks, two bishops, two knights and eight pawns. White is at the bottom and moves first. The queen always starts on her own color: the white queen on a light square (d1), the black queen on a dark square (d8).",
+    "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+   },
+   {
+    "type": "info",
+    "text": "Tip: the board is always set up with a light square in the bottom-right corner for each player.",
+    "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+   },
+   {
+    "type": "task",
+    "text": "Try it: move the pawn from e2 to e4 (drag it, or click the pawn and then the square).",
+    "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "accept": [
+     "e2e4"
+    ],
+    "mate": false,
+    "hint": "The pawn is on the e file, second rank.",
+    "success": "Nice! That is the most common move to open a game."
+   }
+  ]
+ },
+ {
+  "id": "notacion",
+  "title": "How moves are written",
+  "level": "Beginner",
+  "minutes": 4,
+  "summary": "Algebraic notation: this is how the games in this section, and in any book, are read.",
+  "steps": [
+   {
+    "type": "info",
+    "text": "Each move is written with the initial of the piece and the destination square: N = knight, B = bishop, R = rook, Q = queen, K = king. Pawns have no letter: \"e4\" is a pawn going to e4.",
+    "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "arrows": [
+     "g1f3"
+    ]
+   },
+   {
+    "type": "info",
+    "text": "Other signs: \"x\" means capture (Bxe5), \"+\" check, \"#\" checkmate, \"O-O\" kingside castling, \"O-O-O\" queenside castling, \"=Q\" promotion to queen.",
+    "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+   },
+   {
+    "type": "task",
+    "text": "Try it: play \"Nf3\" (the knight from g1 goes to f3).",
+    "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "accept": [
+     "g1f3"
+    ],
+    "mate": false,
+    "hint": "The white knight on the right, on g1.",
+    "success": "Correct! Nf3 is one of the best opening moves."
+   }
+  ]
+ },
+ {
+  "id": "torre",
+  "title": "The rook",
+  "level": "Beginner",
+  "minutes": 3,
+  "summary": "The rook moves in a straight line, along ranks and files.",
+  "steps": [
+   {
+    "type": "info",
+    "text": "The rook moves in a straight line, as many squares as it likes, horizontally or vertically. It cannot jump over other pieces.",
+    "fen": "4k3/8/8/8/3R4/8/8/4K3 w - - 0 1"
+   },
+   {
+    "type": "task",
+    "text": "Capture the black pawn with the rook.",
+    "fen": "4k3/3p4/8/8/3R4/8/8/4K3 w - - 0 1",
+    "accept": [
+     "d4d7"
+    ],
+    "mate": false,
+    "hint": "It is on the same file as the rook.",
+    "success": "Captured! The rook is stronger the more open the board is."
+   }
+  ]
+ },
+ {
+  "id": "alfil",
+  "title": "The bishop",
+  "level": "Beginner",
+  "minutes": 3,
+  "summary": "The bishop moves diagonally and always stays on squares of the same color.",
+  "steps": [
+   {
+    "type": "info",
+    "text": "The bishop moves diagonally, as many squares as it likes. Since it always travels along diagonals, it never changes color: there is a light-squared bishop and a dark-squared one.",
+    "fen": "4k3/8/8/8/3B4/8/8/4K3 w - - 0 1"
+   },
+   {
+    "type": "task",
+    "text": "Capture the black rook with the bishop.",
+    "fen": "4k3/5r2/8/8/8/1B6/8/4K3 w - - 0 1",
+    "accept": [
+     "b3f7"
+    ],
+    "mate": false,
+    "hint": "It is on the same diagonal as the bishop.",
+    "success": "Very good! A bishop (3 points) won a rook (5) and also gave check."
+   }
+  ]
+ },
+ {
+  "id": "dama",
+  "title": "The queen",
+  "level": "Beginner",
+  "minutes": 3,
+  "summary": "The most powerful piece: it combines rook and bishop.",
+  "steps": [
+   {
+    "type": "info",
+    "text": "The queen is the strongest piece: it moves like a rook and a bishop at once, in a straight line or diagonally. She is worth 9 points, so you must take care of her.",
+    "fen": "4k3/8/8/8/3Q4/8/8/4K3 w - - 0 1"
+   },
+   {
+    "type": "task",
+    "text": "Capture the black rook with the queen.",
+    "fen": "r3k3/8/8/8/8/8/8/Q3K3 w - - 0 1",
+    "accept": [
+     "a1a8"
+    ],
+    "mate": false,
+    "hint": "Look at the a file.",
+    "success": "Perfect! You also give check."
+   }
+  ]
+ },
+ {
+  "id": "caballo",
+  "title": "The knight",
+  "level": "Beginner",
+  "minutes": 4,
+  "summary": "The only one that jumps over other pieces; it moves in an \"L\".",
+  "steps": [
+   {
+    "type": "info",
+    "text": "The knight moves in an L shape: two squares in one direction and one perpendicular to it. It is the only piece that can jump over others. It always changes square color when it moves.",
+    "fen": "4k3/8/8/8/3N4/8/8/4K3 w - - 0 1",
+    "arrows": [
+     "d4b3",
+     "d4b5",
+     "d4c6",
+     "d4e6",
+     "d4f5",
+     "d4f3",
+     "d4e2",
+     "d4c2"
+    ]
+   },
+   {
+    "type": "task",
+    "text": "Capture the black queen with the knight.",
+    "fen": "4k3/8/8/3q4/8/4N3/8/4K3 w - - 0 1",
+    "accept": [
+     "e3d5"
+    ],
+    "mate": false,
+    "hint": "Count two squares up and one to the side.",
+    "success": "Great capture! A knight (3 points) for a queen (9)."
+   }
+  ]
+ },
+ {
+  "id": "rey",
+  "title": "The king",
+  "level": "Beginner",
+  "minutes": 3,
+  "summary": "The piece that must not be lost: it moves one square at a time.",
+  "steps": [
+   {
+    "type": "info",
+    "text": "The king moves just one square in any direction. It is the most important piece: if it is attacked (check) and cannot escape, you lose. A king can never move to an attacked square.",
+    "fen": "4k3/8/8/8/3K4/8/8/8 w - - 0 1"
+   },
+   {
+    "type": "task",
+    "text": "Your king is in check from the black queen. Capture her!",
+    "fen": "4k3/8/8/8/8/8/3q4/4K3 w - - 0 1",
+    "accept": [
+     "e1d2"
+    ],
+    "mate": false,
+    "hint": "The queen is right next to the king and has no protection.",
+    "success": "Nice! Capturing the piece that gives check is one of the three ways to get out of check."
+   }
+  ]
+ },
+ {
+  "id": "peones",
+  "title": "The pawns",
+  "level": "Beginner",
+  "minutes": 6,
+  "summary": "Pawns advance, capture diagonally, promote and have a special capture.",
+  "steps": [
+   {
+    "type": "info",
+    "text": "The pawn advances one square (or two the first time it moves) but captures diagonally, one step forward. It cannot move backward or capture straight ahead.",
+    "fen": "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1",
+    "arrows": [
+     "e2e3",
+     "e2e4"
+    ]
+   },
+   {
+    "type": "task",
+    "text": "Capture the black pawn with your pawn.",
+    "fen": "4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1",
+    "accept": [
+     "e4d5"
+    ],
+    "mate": false,
+    "hint": "Pawns capture diagonally.",
+    "success": "That's it! It captures diagonally."
+   },
+   {
+    "type": "info",
+    "text": "If a pawn reaches the last rank, it becomes (promotes to) a queen, rook, bishop or knight. Almost always you choose a queen.",
+    "fen": "8/4P3/8/8/8/k7/8/4K3 w - - 0 1"
+   },
+   {
+    "type": "task",
+    "text": "Promote the pawn (choose a queen).",
+    "fen": "8/4P3/8/8/8/k7/8/4K3 w - - 0 1",
+    "accept": [
+     "e7e8q"
+    ],
+    "mate": false,
+    "hint": "Move the pawn to e8 and choose a queen.",
+    "success": "New queen! A pawn that promotes changes the game."
+   },
+   {
+    "type": "info",
+    "text": "En passant: if an enemy pawn advances two squares and lands next to your pawn, you can capture it as if it had advanced only one. It is only valid on the very next move.",
+    "fen": "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1"
+   },
+   {
+    "type": "task",
+    "text": "Capture the d5 pawn en passant.",
+    "fen": "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1",
+    "accept": [
+     "e5d6"
+    ],
+    "mate": false,
+    "hint": "Your pawn goes to d6, the square the enemy pawn passed over.",
+    "success": "Excellent! En passant is the rule people forget the most."
+   }
+  ]
+ },
+ {
+  "id": "jaque",
+  "title": "Check and checkmate",
+  "level": "Beginner",
+  "minutes": 6,
+  "summary": "How to defend against a check and how a game is won.",
+  "steps": [
+   {
+    "type": "info",
+    "text": "When a king is attacked, it is called \"check\" and you must resolve it immediately. There are three ways: move the king, capture the checking piece, or block by placing a piece in between.",
+    "fen": "4r1k1/8/8/8/R7/8/8/4K3 w - - 0 1",
+    "arrows": [
+     "e8e1"
+    ]
+   },
+   {
+    "type": "task",
+    "text": "You are in check from the rook. Block with your rook on e4.",
+    "fen": "4r1k1/8/8/8/R7/8/8/4K3 w - - 0 1",
+    "accept": [
+     "a4e4"
+    ],
+    "mate": false,
+    "hint": "Put the rook between the black rook and your king.",
+    "success": "Nice! Now your rook is protected by the king."
+   },
+   {
+    "type": "info",
+    "text": "If a king is in check and cannot escape in any of the three ways, it is checkmate and the game is over. A classic: the back-rank mate, when the king is boxed in by its own pawns."
+   },
+   {
+    "type": "task",
+    "text": "Give checkmate in one move.",
+    "fen": "6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1",
+    "accept": [],
+    "mate": true,
+    "hint": "Bring the rook to the last rank.",
+    "success": "Checkmate! The king's own pawns take away its escape squares."
+   }
+  ]
+ },
+ {
+  "id": "enroque",
+  "title": "Castling",
+  "level": "Beginner",
+  "minutes": 3,
+  "summary": "The special move that protects the king and activates the rook.",
+  "steps": [
+   {
+    "type": "info",
+    "text": "Castling moves the king two squares toward a rook, and the rook jumps to the other side of the king. It is done in a single move: it puts the king to safety and activates the rook. Conditions: neither the king nor the rook has moved, there are no pieces in between, and the king is not in check nor passes through an attacked square.",
+    "fen": "r3k2r/pppq1ppp/2np1n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQK2R w KQkq - 0 1"
+   },
+   {
+    "type": "task",
+    "text": "Castle kingside (move the king two squares toward the right-hand rook).",
+    "fen": "r3k2r/pppq1ppp/2np1n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQK2R w KQkq - 0 1",
+    "accept": [
+     "e1g1"
+    ],
+    "mate": false,
+    "hint": "Move the king from e1 to g1.",
+    "success": "Castled! King safe and rook ready."
+   }
+  ]
+ },
+ {
+  "id": "valor",
+  "title": "What each piece is worth",
+  "level": "Beginner",
+  "minutes": 3,
+  "summary": "The points of each piece, to decide whether a trade is good.",
+  "steps": [
+   {
+    "type": "info",
+    "text": "To decide whether a trade is good, each piece is assigned a value: pawn 1, knight 3, bishop 3, rook 5, queen 9. The king has no value: it cannot be traded. Trading two rooks for a queen (10 vs 9) is usually a good deal."
+   },
+   {
+    "type": "task",
+    "text": "You have two possible captures. Make the one that wins more value.",
+    "fen": "3q2k1/8/8/8/n2R4/8/8/4K3 w - - 0 1",
+    "accept": [
+     "d4d8"
+    ],
+    "mate": false,
+    "hint": "One of the two black pieces is worth much more than the other.",
+    "success": "Correct! You won a queen (9) instead of a knight (3)."
+   }
+  ]
+ },
+ {
+  "id": "apertura",
+  "title": "Opening principles",
+  "level": "Beginner",
+  "minutes": 4,
+  "summary": "Three simple rules to start a game well.",
+  "steps": [
+   {
+    "type": "info",
+    "text": "At the start, follow three ideas: 1) control the center with pawns (e4, d4), 2) develop knights and bishops before moving the queen, 3) castle early to protect the king.",
+    "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "arrows": [
+     "e2e4",
+     "d2d4"
+    ]
+   },
+   {
+    "type": "task",
+    "text": "Control the center: advance a central pawn two squares (e4 or d4).",
+    "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "accept": [
+     "e2e4",
+     "d2d4"
+    ],
+    "mate": false,
+    "hint": "The pawns on the d and e files.",
+    "success": "Nice! With that pawn you control central squares and free up your pieces."
+   }
+  ]
+ },
+ {
+  "id": "trampas",
+  "title": "Scholar's mate and traps",
+  "level": "Beginner",
+  "minutes": 4,
+  "summary": "The fastest checkmate and how to avoid it.",
+  "steps": [
+   {
+    "type": "info",
+    "text": "Scholar's mate tries to checkmate in 4 moves: queen and bishop attack the weak point f7 together (f2 if you play Black). It is almost always avoided by developing your pieces well and protecting f7.",
+    "fen": "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4",
+    "arrows": [
+     "h5f7"
+    ]
+   },
+   {
+    "type": "task",
+    "text": "Black fell into the trap. Give checkmate in one move.",
+    "fen": "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4",
+    "accept": [],
+    "mate": true,
+    "hint": "Queen and bishop attack f7.",
+    "success": "Scholar's mate! To avoid it, protect f7 or close the diagonal with ...Nf6 and ...g6 in time."
+   },
+   {
+    "type": "task",
+    "text": "A basic checkmate: mate with the queen and king.",
+    "fen": "7k/5Q2/6K1/8/8/8/8/8 w - - 0 1",
+    "accept": [],
+    "mate": true,
+    "hint": "The queen, protected by the king, corners him.",
+    "success": "Checkmate! Queen and king together are unbeatable against a lone king."
+   }
+  ]
+ }
+]

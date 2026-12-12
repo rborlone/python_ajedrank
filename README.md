@@ -152,11 +152,52 @@ cuando termines.
 Límites: las partidas online en curso viven en la memoria del servidor (si lo reinicias se pierden las que no habían terminado);
 las terminadas quedan en el historial. No hay cuentas ni contraseñas: no compartas el enlace con quien no quieras que juegue.
 
+## Idiomas (español / inglés)
+
+La interfaz está en **español** e **inglés**. El idioma se elige con el selector **ES | EN** (en el menú lateral, en la pantalla de inicio de sesión
+y en la vista de visitante); por defecto se usa el del navegador y se recuerda la elección. También se traducen las lecciones, las partidas clásicas,
+el repertorio, los nombres de las aperturas, los mensajes de error del servidor y los avisos de la cámara. En inglés las jugadas se escriben con
+la notación inglesa (Nf3) y en español con la española (Cf3).
+
+Para agregar o corregir textos:
+- En el código el texto original es el español y se usa como clave: `t("Iniciar sesión")`, con variables `t("Hola, {name}", { name })`;
+  lo que llega del servidor se traduce con `tt(mensaje)`. Una misma palabra con sentidos distintos se separa con contexto: `t("Inicio|jugadas")`.
+- El inglés está en `frontend/src/en/*.ts` (cada archivo es un diccionario `"español": "English"`). Si falta una clave se muestra el español.
+- `python3 frontend/scripts/check_i18n.py` avisa de los textos que aún no tienen traducción.
+- Los contenidos largos van en `backend/app/data/*.en.json` (misma estructura que los `.json` en español) y el servidor elige uno según la cabecera `x-lang`.
+- Para sumar otro idioma: agregarlo a `LANGS` en `frontend/src/i18n.ts`, crear sus diccionarios y sus `*.xx.json`.
+
+## Cuentas con Google
+
+Cada persona puede registrarse con su cuenta de Google. Tiene su **perfil** (nombre de usuario, foto, país y descripción),
+su ELO, sus estadísticas y su historial, y puede jugar partidas **ranked** sin que nadie se haga pasar por ella. Mientras
+no inicies sesión, desde tu propio equipo (`localhost`) todo sigue funcionando como antes, y los invitados pueden jugar
+partidas amistosas por enlace.
+
+Para activarlo hay que crear unas credenciales (gratis) en [Google Cloud Console](https://console.cloud.google.com/apis/credentials)
+→ *Crear credenciales* → *ID de cliente de OAuth* → *Aplicación web*, con esta **URI de redirección autorizada**:
+`https://TU-DIRECCION/auth/google/callback` (en pruebas locales, `http://localhost:8000/auth/google/callback`). Luego arranca el servidor con:
+
+```bash
+export GOOGLE_CLIENT_ID="…"  GOOGLE_CLIENT_SECRET="…"          # de Google Cloud Console (no los subas a git)
+export AJEDRANK_PUBLIC_URL="https://TU-DIRECCION"                # la dirección pública, sin barra final
+export AJEDRANK_HTTPS=1                                          # cookie de sesión solo por https (en producción)
+./.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Otras variables: `AJEDRANK_ADMINS` (correos de administradores, separados por comas; el primer usuario registrado también lo es) y
+`AJEDRANK_SECRET` (clave para firmar la sesión; si falta, se genera una y se guarda en `secret.key` junto a los datos).
+`AJEDRANK_DEV_LOGIN=1` permite entrar con cualquier correo, **solo para desarrollo** y únicamente desde el propio equipo; no lo actives en un servidor público.
+
+Se guarda solo lo necesario (identificador de Google, correo, foto, nombre de usuario, país y descripción). La cuenta se puede borrar desde
+«Mi perfil»: desaparecen esos datos y las partidas quedan en el historial sin el nombre. Si ya tenías un jugador creado a mano (con su ELO),
+puedes **reclamarlo** desde «Mi perfil» (solo desde el equipo del anfitrión o siendo administrador).
+
 ## Dónde se guardan los datos
 
 Todo vive en `AJEDRANK_DATA` (por defecto `backend/data/games/`) y no se sube a git:
 
-- **`ajedrank.db`** (SQLite, vía SQLAlchemy): las partidas (con jugadas, reloj, análisis y resultado), los jugadores
+- **`ajedrank.db`** (SQLite, vía SQLAlchemy): las cuentas, las partidas (con jugadas, reloj, análisis y resultado), los jugadores
   registrados y el progreso de estudio (puntaje de tácticas y lecciones). El ELO no se guarda: se recalcula desde las partidas ranked.
 - **`<id de partida>/snap_N.jpg`**: las capturas de la cámara de cada jugada (siguen siendo archivos).
 
@@ -182,7 +223,7 @@ corrige en el script correspondiente y se regenera.
 
 ## Pruebas
 
-`backend/tests/test_players.py` prueba jugadores y ELO `backend/tests/test_versus.py` las partidas contra otra persona (reloj, tablas, matches, ranked) y `backend/tests/test_db.py` la base de datos (importación de archivos antiguos, persistencia, escrituras simultáneas), todos sin necesitar cámara ni datos. `backend/tests/` contiene además pruebas sintéticas (`run_synth.py`) y una validación con partidas reales
+`backend/tests/test_players.py` prueba jugadores y ELO, `backend/tests/test_versus.py` las partidas contra otra persona (reloj, tablas, matches, ranked), `backend/tests/test_db.py` la base de datos (importación de archivos antiguos, persistencia, escrituras simultáneas) y `backend/tests/test_accounts.py` las cuentas (login con un Google simulado, sesión, perfil, seguridad y partidas ranked entre cuentas), todos sin necesitar cámara ni datos. `backend/tests/` contiene además pruebas sintéticas (`run_synth.py`) y una validación con partidas reales
 (`real_replay.py`). Ambas necesitan datos propios que no se incluyen por privacidad: una captura de la posición
 inicial en `backend/samples/inicio2.jpg` y partidas guardadas en `backend/data/games/`.
 

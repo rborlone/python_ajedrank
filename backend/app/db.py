@@ -1,6 +1,6 @@
 """Base de datos SQLite (SQLAlchemy Core): un archivo `ajedrank.db` junto a los datos.
 
-Tablas: `players`, `games` (resumen en columnas + registro completo en JSON), `study_profiles` y `meta`.
+Tablas: `users` (cuentas de Google), `players`, `games` (resumen en columnas + registro completo en JSON), `study_profiles` y `meta`.
 Las capturas de la cámara siguen siendo archivos JPEG (una carpeta por partida). Para pasar a PostgreSQL bastaría
 con cambiar la URL de conexión: no se usa nada específico de SQLite salvo los PRAGMA y el upsert.
 """
@@ -9,7 +9,7 @@ from __future__ import annotations
 import threading
 from pathlib import Path
 
-from sqlalchemy import Boolean, Column, Engine, Index, MetaData, String, Table, Text, create_engine, event
+from sqlalchemy import Boolean, Column, Engine, ForeignKey, Index, MetaData, String, Table, Text, create_engine, event
 
 metadata = MetaData()
 
@@ -34,6 +34,20 @@ games = Table(
     Column("data", Text, nullable=False),  # la partida completa (JSON)
 )
 Index("ix_games_started", games.c.started_at)
+
+users = Table(
+    "users", metadata,
+    Column("id", String, primary_key=True),  # u1, u2…
+    Column("google_sub", String, unique=True, nullable=False),  # identificador estable de la cuenta de Google
+    Column("email", String, nullable=False),
+    Column("picture", String),
+    Column("bio", String, nullable=False, default=""),
+    Column("country", String, nullable=False, default=""),
+    Column("player_id", String, ForeignKey("players.id")),  # el jugador con el que aparece en las partidas y el ranking
+    Column("is_admin", Boolean, nullable=False, default=False),
+    Column("created_at", String),
+    Column("last_login", String),
+)
 
 study_profiles = Table(
     "study_profiles", metadata,

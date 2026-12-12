@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { sanOf, t, tt } from "./i18n";
 import { CLASS_MARK, evalLabel, fmtClock, fmtTime, winPct, type Analysis, type ClockState, type Color, type Eval, type LogEntry, type Move, type Opening } from "./api";
 
 /** Lista de jugadas en dos columnas (blancas / negras). */
@@ -19,15 +20,15 @@ export function MoveList({
     const a = m ? analysis?.moves[m.ply - 1] : undefined;
     return m ? (
       <button className={`mv ${selected === m.ply ? "sel" : ""} ${a?.class ?? ""}`} onClick={() => onSelect?.(m.ply)} disabled={!onSelect}
-              title={a?.best_san_es && a.class !== "best" ? `Mejor era: ${a.best_san_es}` : undefined}>
-        {m.san_es}{a && CLASS_MARK[a.class] ? <b className="mark">{CLASS_MARK[a.class]}</b> : null}
-        {m.promotion_assumed && <span title="Se asumió dama"> *</span>}
+              title={a?.best_san_es && a.class !== "best" ? t("Mejor era: {san}", { san: sanOf(a.best_san ?? a.best_san_es, a.best_san_es) }) : undefined}>
+        {sanOf(m.san, m.san_es)}{a && CLASS_MARK[a.class] ? <b className="mark">{CLASS_MARK[a.class]}</b> : null}
+        {m.promotion_assumed && <span title={t("Se asumió dama")}> *</span>}
       </button>
     ) : (
       <span />
     );
   };
-  if (!moves.length) return <p className="muted">Aún no hay jugadas.</p>;
+  if (!moves.length) return <p className="muted">{t("Aún no hay jugadas.")}</p>;
   return (
     <div className="movelist" ref={ref}>
       {rows.map((r) => (
@@ -57,15 +58,15 @@ export function LogList({
   useEffect(() => {
     if (follow) end.current?.scrollIntoView({ block: "end" });
   }, [log.length, follow]);
-  if (!log.length) return <p className="muted">Sin eventos.</p>;
+  if (!log.length) return <p className="muted">{t("Sin eventos.")}</p>;
   return (
     <div className="loglist">
       {log.map((e, i) => {
         const cls = e.type === "alert" ? `log alert ${e.severity ?? ""}` : e.type === "move" ? "log move" : "log";
         const text =
           e.type === "move"
-            ? `${e.color === "white" ? `${e.number}.` : `${e.number}...`} ${e.san_es}${e.manual ? " (manual)" : ""}`
-            : e.message;
+            ? `${e.color === "white" ? `${e.number}.` : `${e.number}...`} ${sanOf((e as { san?: string }).san ?? e.san_es ?? "", e.san_es)}${e.manual ? ` ${t("(manual)")}` : ""}`
+            : tt(e.message);
         const icon = e.type === "alert" ? ICON[e.severity ?? "error"] : e.type === "move" ? "♟" : e.cleared ? "✅" : ICON[e.severity ?? "info"];
         const clickable = !!onSelect && (e.type === "alert" || e.type === "move");
         return (
@@ -87,15 +88,15 @@ export function CameraPanel() {
   return (
     <div className="card cam">
       <div className="row between">
-        <h3>Cámara</h3>
+        <h3>{t("Cámara")}</h3>
         <div className="seg">
-          <button className={view === "raw" ? "on" : ""} onClick={() => setView("raw")}>Imagen</button>
-          <button className={view === "board" ? "on" : ""} onClick={() => setView("board")}>Tablero</button>
+          <button className={view === "raw" ? "on" : ""} onClick={() => setView("raw")}>{t("Imagen")}</button>
+          <button className={view === "board" ? "on" : ""} onClick={() => setView("board")}>{t("Tablero")}</button>
         </div>
       </div>
-      <img key={view} src={`/video?view=${view}`} alt="Vista de la cámara" className="camimg" />
+      <img key={view} src={`/video?view=${view}`} alt={t("Vista de la cámara")} className="camimg" />
       <p className="muted small">
-        La cuadrícula verde muestra lo que el sistema entiende como tablero. Las casillas en rojo son las que cambiaron.
+        {t("La cuadrícula verde muestra lo que el sistema entiende como tablero. Las casillas en rojo son las que cambiaron.")}
       </p>
     </div>
   );
@@ -104,9 +105,9 @@ export function CameraPanel() {
 /** Apertura reconocida: código ECO + nombre. */
 export function OpeningChip({ opening }: { opening: Opening }) {
   return (
-    <div className="opening" title="Apertura reconocida por las jugadas">
+    <div className="opening" title={t("Apertura reconocida por las jugadas")}>
       <span className="eco">{opening.eco}</span>
-      <span>{opening.name}</span>
+      <span>{tt(opening.name)}</span>
     </div>
   );
 }
@@ -117,7 +118,7 @@ export function EvalBar({ ev }: { ev: Eval | null | undefined }) {
   const label = evalLabel(ev);
   const whiteAhead = w >= 50;
   return (
-    <div className="evalbar" title={`Evaluación de Stockfish: ${label}`}>
+    <div className="evalbar" title={t("Evaluación de Stockfish: {label}", { label })}>
       <div className="evalwhite" style={{ height: `${w}%` }} />
       <span className={`evallabel ${whiteAhead ? "bottom" : "top"}`}>{label}</span>
     </div>
@@ -169,7 +170,7 @@ export function AccuracySummary({ analysis, white, black }: { analysis: Analysis
         </div>
         <div className="accbar"><div style={{ width: `${acc ?? 0}%` }} /></div>
         <div className="muted small">
-          {c.inaccuracy} imprecisiones · {c.mistake} errores · <span className={c.blunder ? "bad" : ""}>{c.blunder} graves</span>
+          {t("{n} imprecisiones", { n: c.inaccuracy })} · {t("{n} errores", { n: c.mistake })} · <span className={c.blunder ? "bad" : ""}>{t("{n} graves", { n: c.blunder })}</span>
         </div>
       </div>
     );
