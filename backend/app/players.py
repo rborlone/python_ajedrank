@@ -1,6 +1,6 @@
 """Jugadores, ELO y estadísticas.
 
-Los jugadores se guardan en `players.json` (junto a las partidas). El ELO NO se guarda: se recalcula
+Los jugadores se guardan en la tabla `players` de SQLite (junto a las partidas). El ELO NO se guarda: se recalcula
 siempre repasando, en orden cronológico, las partidas «ranked» terminadas. Así borrar una partida o
 cambiar la fórmula deja todo consistente.
 
@@ -10,11 +10,16 @@ se enlazan por nombre, sin distinguir mayúsculas. Solo puntúan las partidas co
 from __future__ import annotations
 
 import json
-import os
 import threading
 import unicodedata
 from datetime import datetime
 from pathlib import Path
+
+from sqlalchemy import delete, select
+from sqlalchemy.dialects.sqlite import insert
+
+from . import db as db_mod
+from .db import players as players_t
 
 START_RATING = 1200.0
 K_NORMAL, K_MASTER, MASTER_FROM = 32.0, 16.0, 2000.0
@@ -31,20 +36,27 @@ def _key(name: str) -> str:
 
 
 class PlayerStore:
+    """Jugadores registrados (tabla `players` de SQLite)."""
+
     def __init__(self, root: Path):
-        self.file = Path(root) / "players.json"
+        self.db = db_mod.open_db(root)
         self._lock = threading.Lock()
         self._players: list[dict] = []
-        if self.file.exists():
-            try:
-                self._players = json.loads(self.file.read_text(encoding="utf-8")).get("players", [])
-            except (OSError, ValueError):
-                self._players = []
+        with self.db.engine.connect() as c:
+            for r in c.execute(select(players_t).order_by(players_t.c.id)).mappings():
+                p = {"id": r["id"], "name": r["name"], "created_at": r["created_at"]}
+                al = json.loads(r["aliases"] or "[]")
+                if al:
+                    p["aliases"] = al
+                self._players.append(p)
 
     def _save(self) -> None:
-        tmp = self.file.with_suffix(".json.tmp")
-        tmp.write_text(json.dumps({"players": self._players}, ensure_ascii=False, indent=1), encoding="utf-8")
-        os.replace(tmp, self.file)
+        """Escribe la lista completa (son pocos jugadores) en una sola transacción."""
+        with self.db.engine.begin() as c:
+            c.execute(delete(players_t))
+            if self._players:
+                c.execute(insert(players_t), [{"id": p["id"], "name": p["name"], "created_at": p.get("created_at"),
+                                               "aliases": json.dumps(p.get("aliases", []), ensure_ascii=False)} for p in self._players])
 
     def list(self) -> list[dict]:
         with self._lock:

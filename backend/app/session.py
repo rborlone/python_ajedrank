@@ -243,7 +243,7 @@ class Session:
         oriented = v.rotate(mean_warp, k)
         small = cv2.resize(oriented, (v.SIG, v.SIG), interpolation=cv2.INTER_AREA)
         warnings: list[str] = []
-        past = occ.samples_from_games(self.storage.root)[-80:]
+        past = occ.samples_from_games(self.storage.root, self.storage.load)[-80:]
         if not past:
             warnings.append("Es la primera partida: el reconocimiento mejorará a medida que juegues más.")
         if past:
